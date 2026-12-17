@@ -602,7 +602,7 @@ function turnInfo(){
 }
 function remStep(){ // запамʼятати стан перед дією
   const I=S.init,h=I.hist||(I.hist=[]),pos={};
-  I.ids.forEach(id=>{const t=S.tokens[id];if(t)pos[id]=[t.x,t.y]});
+  I.ids.forEach(id=>{const t=S.tokens[id];if(t)pos[id]=[t.x,t.y,t.hp]});
   h.push({turn:I.turn,used:I.used||0,dash:!!I.dash,pos});if(h.length>40)h.shift();
 }
 function doDash(){const n=turnInfo();if(!n||n.dash)return;remStep();S.init.turn=n.id;S.init.dash=true;commit()}
@@ -613,7 +613,7 @@ function nextTurn(){
 function backStep(){
   const I=S.init,p=I&&I.hist&&I.hist.pop();if(!p)return;
   I.turn=p.turn;I.used=p.used;I.dash=p.dash;
-  Object.entries(p.pos).forEach(([id,[x,y]])=>{const t=S.tokens[id];if(t){t.x=x;t.y=y}});
+  Object.entries(p.pos).forEach(([id,[x,y,hp]])=>{const t=S.tokens[id];if(t){t.x=x;t.y=y;t.hp=hp}});
   commit();
 }
 // рух майстра теж рахується, але не обмежується
@@ -622,10 +622,88 @@ function countDM(id,t,c){
   remStep();
   if(n&&n.id===id){const w=path(S,t,c);S.init.turn=id;S.init.used=n.used+5*(w?w.length-1:Math.max(Math.abs(c.x-t.x),Math.abs(c.y-t.y)))}
 }
+// гравець: один раз велике число по центру, далі тільки фути
+const rollSeen=new Set();
+function bigRoll(n){
+  const d=document.createElement('div');d.textContent=n;
+  d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;min-width:150px;padding:20px 30px;text-align:center;font-size:96px;font-weight:800;background:var(--panel);border:2px solid var(--line);border-radius:24px';
+  d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),3000);
+}
+function playerIni(box,el,btn){
+  const list=view&&view.init;if(!list){rollSeen.clear();return}
+  list.filter(r=>view.mine.includes(r.id)).forEach(r=>{
+    if(r.total==null){
+      rollSeen.delete(r.id);
+      const b=btn('🎲 Кинути к20',box,()=>{b.disabled=true;send('/up',{t:'init',pid,id:r.id});setTimeout(()=>b.disabled=false,4000)},'pri');return;
+    }
+    if(!rollSeen.has(r.id)){rollSeen.add(r.id);bigRoll(r.total)}
+    const tn=view.turn,own=tn&&tn.id===r.id,c=el('div','',box,'card');
+    el('b',(own?tn.left:speedOf(view.tokens[r.id]||{}))+' фт',c);
+    if(own){
+      const act=a=>send('/up',{t:a,pid,id:r.id});
+      btn('⚡ Ривок',c,()=>act('dash')).disabled=tn.dash;
+      btn('Закінчити хід',c,()=>act('end'),'pri');
+    }
+  });
+}
+// ---------- атаки та заклинання з листа ----------
+const DICE=/\d*\s*[dк]\d+(?:\s*[+\-−]\s*\d+(?!\s*[dк\d]))?/i;
+function attacksOf(stat){
+  const out=[];let on=false;
+  String(stat||'').split('\n').forEach(raw=>{
+    const l=raw.trim();if(!l)return;
+    if(l===l.toUpperCase()&&/^[А-ЯІЇЄҐA-Z ,’'\-]+$/.test(l)){on=/АТАК|ЗБРОЯ|ЗАКЛ|ЗАМОВЛ|ДІЇ|РЕАКЦ/.test(l);return}
+    const t=l.replace(/^•\s*/,'');
+    if(!on||out.length>=20||!/^[A-ZА-ЯІЇЄҐЁ]/.test(t))return;
+    const name=t.split(/[:.]|\s(?=[+\-−]\d)|\s(?=\d*[dк]\d)/)[0].trim().slice(0,32);
+    const hit=/(?:^|[\s:(])([+\-−]\d+)(?![\ddк])/.exec(t.replace(DICE,' ')),dmg=DICE.exec(t);
+    if(name)out.push({name,hit:hit?+hit[1].replace('−','-'):null,dmg:dmg?dmg[0].replace(/\s/g,'').replace(/к/gi,'d').replace('−','-'):null});
+  });
+  return out;
+}
+const rnd=n=>1+crypto.getRandomValues(new Uint32Array(1))[0]%n;
+function rollDmg(x,crit){
+  const m=/(\d*)d(\d+)([+\-]\d+)?/i.exec(x);let v=+(m[3]||0);
+  for(let i=(+m[1]||1)*(crit?2:1);i>0;i--)v+=rnd(+m[2]);return Math.max(0,v);
+}
+function doAttack(from,i,to){ // рахує майстер
+  const a=S.tokens[from],b=S.tokens[to],w=a&&attacksOf(a.stat)[i];if(!w||!b)return;
+  if(S.init&&S.init.ids.includes(from))remStep();
+  let text=a.name+' → '+b.name+': '+w.name,land=false,crit=false;
+  if(w.hit!=null){
+    const d=rnd(20),ac=/КЗ\s*(\d+)/.exec(b.stat||'');crit=d===20;
+    text+=', кидок '+(d+w.hit);
+    if(d===1)text+=' — промах';
+    else if(crit||(ac&&d+w.hit>=+ac[1])){land=true;text+=crit?' — критичне влучання':' — влучання'}
+    else text+=ac?' — промах':' (вирішує майстер)';
+  }
+  if(w.dmg&&(land||w.hit==null||/вирішує/.test(text))){
+    const v=rollDmg(w.dmg,crit);text+=', урон '+v;
+    if(land&&b.hp!=null)b.hp=Math.max(0,b.hp-v);
+  }
+  toast(text);Object.keys(S.players).filter(online).forEach(id=>send('/dn/'+id,{t:'msg',text}));commit();
+}
+function openAttack(){
+  const from=sel,all=isDM?S.tokens:view&&view.tokens,t=all&&all[from];if(!t)return;
+  const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px';
+  const c=document.createElement('div');c.className='card';c.style.cssText='width:100%;max-width:360px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:0';
+  m.appendChild(c);document.body.appendChild(m);
+  const show=(title,items)=>{
+    c.textContent='';const h=document.createElement('b');h.textContent=title;c.appendChild(h);
+    [...items,['Скасувати',()=>m.remove()]].forEach(([text,fn])=>{const x=document.createElement('button');x.textContent=text;x.onclick=fn;c.appendChild(x)});
+  };
+  const list=attacksOf(t.stat);
+  show(list.length?'Чим атакувати?':'У листі атак не знайдено',list.map((w,i)=>[w.name+(w.hit!=null?' '+(w.hit<0?'':'+')+w.hit:'')+(w.dmg?', '+w.dmg:''),()=>
+    show('Кого?',Object.entries(all).filter(([id])=>id!==from).map(([id,o])=>[o.name,()=>{
+      m.remove();isDM?doAttack(from,i,id):send('/up',{t:'atk',pid,id:from,i,to:id});
+    }]))]));
+}
+const atkBtn=document.createElement('button');atkBtn.textContent='⚔';atkBtn.title='Атакувати';atkBtn.hidden=true;atkBtn.onclick=openAttack;$('sheetb').after(atkBtn);
 function iniUI(){
   const box=$('ini');box.innerHTML='';
   const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e};
   const btn=(text,parent,fn,cls)=>{const b=el('button',text,parent,cls);b.onclick=fn;return b};
+  if(!isDM){playerIni(box,el,btn);return}
   if(isDM&&iniPick){
     const c=el('div','',box,'card');el('b','Хто в ініціативі?',c);
     Object.entries(S.tokens).forEach(([id,t])=>{
@@ -723,6 +801,13 @@ function onPlayer(m){
   seenAt[m.pid]=Date.now();
   if(m.t==='need'&&Object.hasOwn(S.images,m.id))send('/dn/'+m.pid,{t:'img',id:m.id,data:S.images[m.id]});
   if(m.t==='init'){const t=S.tokens[m.id];if(t&&t.owner===m.pid){rollInit(m.id);commit()}return}
+  if(m.t==='atk'){
+    const t=S.tokens[m.id],o=S.tokens[m.to],n=turnInfo();
+    if(!t||t.owner!==m.pid||!o||o.hidden||m.id===m.to)return;
+    if(S.init&&S.init.ids.includes(m.id)&&(!n||n.id!==m.id)){send('/dn/'+m.pid,{t:'msg',text:'Зараз не ваш хід'});return}
+    if(n&&n.id===m.id)S.init.turn=m.id;
+    doAttack(m.id,m.i|0,m.to);return;
+  }
   if(m.t==='dash'||m.t==='end'){
     const t=S.tokens[m.id],n=turnInfo();
     if(t&&t.owner===m.pid&&n&&n.id===m.id)m.t==='dash'?doDash():nextTurn();
@@ -838,6 +923,7 @@ function useDoor(k){
 function label(){
   $('pic').hidden=isDM||!(view&&view.mine.includes(sel));
   $('sheetb').hidden=$('pic').hidden;
+  atkBtn.hidden=!(scene&&scene.tokens[sel]&&(isDM||view&&view.mine.includes(sel)));
   const dr=doorNear();$('door').hidden=!dr;if(dr)$('door').textContent=dr.open?'🚪 Зачинити':'🚪 Відчинити';
   if(!scene){$('selname').textContent='';return}
   const t=scene.tokens[sel],names=isDM?null:scene.names;
