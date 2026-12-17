@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Підземелля: туман війни</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#14110c;--panel:#1f1a12;--card:#2a2318;--line:#3d3425;--fg:#efe7d4;--mut:#a39a86;--acc:#e0894f;--ok:#4fae6f;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;touch-action:manipulation;min-width:0}
+button{cursor:pointer}button:active{transform:scale(.97)}button:disabled{opacity:.4;cursor:default}
+button.on,button.pri{background:var(--acc);border-color:var(--acc);color:#1a1209;font-weight:600}
+input[type=color]{padding:2px;width:44px;height:40px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc);margin:0}
+input[type=number]{width:100%}
+input::placeholder{color:var(--mut)}
+#start{max-width:440px;margin:0 auto;padding:28px 16px}
+#start h1{font-size:26px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 4px}.card p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row>input[type=text],.row>select{flex:1}
+#app{display:grid;grid-template:"top" auto "stage" 1fr "dock" auto "side" auto/minmax(0,1fr);height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.top{grid-area:top;display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sp{flex:1}.top button{padding:6px 9px;white-space:nowrap;flex:none}.top b,.badge{flex:none}@media(max-width:520px){.top b{display:none}.dock button{width:35px}}
+.badge{padding:2px 10px;border-radius:12px;background:var(--acc);color:#1a1209;font-size:12px;font-weight:600}
+#net{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#stage{grid-area:stage;position:relative;min-height:0;min-width:0;overflow:hidden;background:#050403}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#door{position:absolute;right:12px;top:12px;padding:10px 16px;box-shadow:0 3px 12px #000a}
+#toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
+#side{grid-area:side;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);min-height:0;max-height:42vh}
+.tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;padding:6px 2px}
+.panel{padding:10px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.grid button{padding:6px 2px;font-size:13px;line-height:1.2}
+.grid button i{display:block;font-style:normal;font-size:19px}
+.lbl{font-size:12px;color:var(--mut)}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fields label{font-size:12px;color:var(--mut)}
+.chk{display:flex;gap:8px;align-items:center}
+.item{display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.item.on{border-color:var(--acc)}
+.dot{width:11px;height:11px;border-radius:50%;background:#6b6455;flex:none}.dot.on{background:var(--ok)}
+.dock{grid-area:dock;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:5px 8px;border-top:1px solid var(--line);background:var(--panel)}
+.dock button{width:40px;height:40px;font-size:17px;padding:0}
+#selname{flex:1 0 100%;order:-1;text-align:center;font-size:13px;color:var(--mut)}
+body.nl .dock{padding-bottom:62px}
+#code{text-transform:uppercase}
+@media(min-width:900px){
+ #app{grid-template:"top top" auto "stage side" 1fr "dock side" auto/minmax(0,1fr) 340px}
+ #app.player{grid-template:"top" auto "stage" 1fr "dock" auto/minmax(0,1fr)}
+ #side{max-height:none;border-top:0;border-left:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="start">
+<h1>Підземелля</h1><p class="sub">Карта з туманом війни для настільних рольових ігор</p>
+<div class="card" id="hostbox"><h2>Я майстер</h2><p>Створіть гру й надішліть друзям посилання. Не закривайте вкладку під час гри.</p>
+<div class="row"><button class="pri" id="mk">Нова гра</button><button id="resume" hidden>Продовжити збережену</button></div></div>
+<div class="card"><h2>Я гравець</h2><p>Введіть код від майстра та опишіть свого персонажа.</p>
+<div class="row"><input type="text" id="code" placeholder="Код" maxlength="6" autocapitalize="characters"><input type="text" id="pname" placeholder="Ваше імʼя" maxlength="14"></div>
+<div class="row" style="margin-top:8px"><input type="text" id="cname" placeholder="Імʼя персонажа" maxlength="14" style="flex:1"><input type="number" id="chp" placeholder="HP" min="1" max="999" inputmode="numeric" style="width:90px"></div>
+<label class="chk" style="margin-top:10px"><input type="checkbox" id="cdark">Є темний зір</label>
+<div class="row" style="margin-top:8px"><button class="pri" id="jn">Приєднатися</button></div></div>
+<div id="serr" class="sub"></div>
+</div>
+
+<div id="app" hidden>
+<div class="top"><b>Підземелля</b><span class="badge" id="role"></span><span id="net"></span><span class="sp"></span><button id="pause" hidden>⏸ Пауза</button><button id="invite" class="pri" hidden>Запросити</button></div>
+<div id="stage"><canvas id="c"></canvas><div id="toast" hidden></div><button id="door" class="pri" hidden></button></div>
+<div class="dock">
+<button data-d="-1,0">←</button><button data-d="0,-1">↑</button><button data-d="0,1">↓</button><button data-d="1,0">→</button>
+<span id="selname"></span>
+<button id="undo" title="Скасувати (Ctrl+Z)">↶</button><button id="redo" title="Повернути (Ctrl+Y)">↷</button>
+<button id="zout">−</button><button id="zfit">⤢</button><button id="zin">+</button>
+</div>
+<div id="side" hidden>
+<div class="tabs"><button data-p="map" class="on">Карта</button><button data-p="tok">Фішки</button><button data-p="fog">Туман</button><button data-p="game">Гра</button></div>
+
+<div class="panel" id="p-map">
+ <div class="grid" id="tools">
+  <button data-t="move" class="on"><i>👆</i>Вибір</button><button data-t="room"><i>▭</i>Кімната</button><button data-t="brush"><i>🖌</i>Коридор</button><button data-t="erase"><i>⌫</i>Стерти</button>
+  <button data-t="wall"><i>🧱</i>Стіна</button><button data-t="door"><i>🚪</i>Двері</button><button data-t="obj"><i>🪑</i>Предмет</button><button data-t="label"><i>🔤</i>Підпис</button>
+ </div>
+ <div class="lbl" id="hint"></div>
+ <div id="o-floor"><div class="lbl">Підлога</div><div class="grid" id="floors"></div></div>
+ <label class="chk" id="o-room"><input type="checkbox" id="rwalls" checked>Стіни навколо кімнати</label>
+ <div id="o-door"><div class="lbl">Тип дверей</div><div class="grid" id="doors"></div></div>
+ <div id="o-obj"><div class="grid" id="objs"></div><label class="chk" style="margin-top:8px"><input type="checkbox" id="ohide">Приховати від гравців (пастка, схованка)</label></div>
+ <div id="o-label"><input type="text" id="ltext" placeholder="Текст підпису" maxlength="40" style="width:100%"><label class="chk" style="margin-top:8px"><input type="checkbox" id="lsecret">Нотатка тільки для майстра</label></div>
+ <div class="lbl">Розмір карти (клітинки)</div>
+ <div class="row"><input type="number" id="mw" min="10" max="80" style="width:80px">×<input type="number" id="mh" min="10" max="60" style="width:80px"><button id="resize">Змінити</button></div>
+ <div class="row"><button id="gen">🎲 Випадкове підземелля</button><button id="clear">Очистити</button></div>
+ <div class="row"><button id="exp">💾 Зберегти у файл</button><button id="imp">📂 Відкрити файл</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+</div>
+
+<div class="panel" id="p-tok" hidden>
+ <div class="row"><button id="addpc" class="pri">+ Герой</button><button id="addmo">+ Монстр</button><button id="addnpc">+ NPC</button></div>
+ <div id="tlist" style="display:flex;flex-direction:column;gap:4px"></div>
+ <div id="tform" hidden style="display:flex;flex-direction:column;gap:8px">
+  <div class="row"><input type="text" id="t-name" maxlength="14"><input type="color" id="t-color"></div>
+  <div class="fields">
+   <label>HP<input type="number" id="t-hp" min="0"></label><label>Макс. HP<input type="number" id="t-max" min="0"></label><label>Розмір<input type="number" id="t-size" min="1" max="3"></label>
+   <label>Огляд<input type="number" id="t-sight" min="0" max="30"></label><label>Світло<input type="number" id="t-light" min="0" max="20"></label><label>Темнозір<input type="number" id="t-dark" min="0" max="30"></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="t-hidden">Прихована від гравців</label>
+  <div class="lbl">Власник</div><div class="row"><select id="t-owner"></select></div>
+  <div class="row"><button id="dup">Копія</button><button id="del">Видалити</button></div>
+ </div>
+</div>
+
+<div class="panel" id="p-fog" hidden>
+ <label class="chk"><input type="checkbox" id="f-dark">Темрява (видно лише там, де є світло)</label>
+ <label class="chk"><input type="checkbox" id="f-own">Кожен гравець бачить тільки своїми героями</label>
+ <label class="chk"><input type="checkbox" id="f-memory">Памʼятати досліджене</label>
+ <label class="chk"><input type="checkbox" id="f-doors">Гравці можуть відчиняти двері</label>
+ <div class="lbl">Подивитися очима</div><div class="row"><select id="peek"></select></div>
+ <div class="lbl">Керувати туманом вручну</div>
+ <div class="grid" style="grid-template-columns:1fr 1fr"><button data-t="reveal"><i>🔦</i>Відкрити</button><button data-t="hide"><i>🌫</i>Сховати</button></div>
+ <div class="row"><button id="revealall">Відкрити все</button><button id="reset">Скинути туман</button></div>
+</div>
+
+<div class="panel" id="p-game" hidden>
+ <div class="lbl">Код гри</div><div style="font-size:26px;font-weight:700;letter-spacing:3px" id="bigcode">—</div>
+ <div class="row"><input type="text" id="link" readonly><button id="share" class="pri">Надіслати</button></div>
+ <div class="lbl">Гравці</div><div id="plist" style="display:flex;flex-direction:column;gap:4px"></div>
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+'use strict';
+const Z=32,$=id=>document.getElementById(id),$$=s=>[...document.querySelectorAll(s)];
+const cv=$('c'),g=cv.getContext('2d');
+const FLOORS={s:['Камінь','#b9ab8c'],w:['Дерево','#a57a4b'],e:['Земля','#806848'],g:['Трава','#6c8a4a'],q:['Вода','#4a7a9a'],l:['Лава','#c2501f']};
+const DOORS={d:'Зачинені',o:'Відчинені',l:'Замкнені',s:'Таємні'};
+const OBJS={torch:['🔥','Смолоскип'],column:['⚫','Колона'],chest:['🧰','Скриня'],table:['🪵','Стіл'],bed:['🛏','Ліжко'],barrel:['🛢','Бочка'],stairs:['🪜','Сходи'],trap:['⚠️','Пастка'],altar:['🕯','Вівтар'],statue:['🗿','Статуя'],start:['🚩','Старт героїв'],skull:['💀','Кістки'],rock:['🪨','Каміння']};
+const SOLID={column:1,statue:1};
+const blankMap=(w,h)=>({w,h,cells:'.'.repeat(w*h),edges:{},objs:{},labels:[]});
+const freshState=()=>({v:2,...blankMap(40,30),tokens:{},players:{},explored:{},opt:{dark:false,own:false,memory:true,doors:true}});
+let S=freshState();
+let isDM=false,tool='move',sel=null,peek='',paused=false,code='',pid;
+let floorKind='s',doorKind='d',objKind='torch';
+let view=null;          // what a player received from the DM
+let cam={x:0,y:0,s:1},fitted=false;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+pid=ls.get('pid')||Math.random().toString(36).slice(2,10);ls.set('pid',pid);
+const net=t=>$('net').textContent=t;
+let toastT;const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,2200)};
+const rndCode=()=>Math.random().toString(36).replace(/[^a-z0-9]/g,'').slice(0,6).toUpperCase().padEnd(6,'X');
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// ---------- map geometry ----------
+const inMap=(m,x,y)=>x>=0&&y>=0&&x<m.w&&y<m.h;
+const floor=(m,x,y)=>inMap(m,x,y)&&m.cells[y*m.w+x]!=='.';
+const ekey=(x,y,dx,dy)=>dx?'v:'+(x+(dx>0))+','+y:'h:'+x+','+(y+(dy>0));
+const solidAt=(m,x,y)=>{const o=m.objs[x+','+y];return o&&SOLID[o.k]};
+// can one see / walk from (x,y) to the orthogonal neighbour
+function open(m,x,y,dx,dy){
+  if(!floor(m,x+dx,y+dy))return false;
+  const e=m.edges[ekey(x,y,dx,dy)];return !e||e==='o';
+}
+// line of sight between two points (cell units)
+function los(m,ox,oy,tx,ty){
+  let x=Math.floor(ox),y=Math.floor(oy);const ex=Math.floor(tx),ey=Math.floor(ty),dx=tx-ox,dy=ty-oy,sx=Math.sign(dx),sy=Math.sign(dy);
+  const ddx=dx?Math.abs(1/dx):Infinity,ddy=dy?Math.abs(1/dy):Infinity;
+  let mx=dx?(sx>0?x+1-ox:ox-x)*ddx:Infinity,my=dy?(sy>0?y+1-oy:oy-y)*ddy:Infinity;
+  const through=(a,b)=>(a===ex&&b===ey)||!solidAt(m,a,b);
+  for(let i=0;i<200&&(x!==ex||y!==ey);i++){
+    if(Math.abs(mx-my)<1e-9){ // exactly through a corner
+      const a=open(m,x,y,sx,0)&&through(x+sx,y)&&open(m,x+sx,y,0,sy),b=open(m,x,y,0,sy)&&through(x,y+sy)&&open(m,x,y+sy,sx,0);
+      if(!a&&!b)return false;x+=sx;y+=sy;mx+=ddx;my+=ddy;
+    }else if(mx<my){if(!open(m,x,y,sx,0))return false;x+=sx;mx+=ddx}
+    else{if(!open(m,x,y,0,sy))return false;y+=sy;my+=ddy}
+    if(!through(x,y))return false;
+  }
+  return true;
+}
+const PTS=[[.5,.5],[.15,.15],[.85,.15],[.15,.85],[.85,.85]];
+function cast(m,cx,cy,r,fn){
+  if(!floor(m,cx,cy))return;
+  for(let y=Math.max(0,cy-r);y<=Math.min(m.h-1,cy+r);y++)for(let x=Math.max(0,cx-r);x<=Math.min(m.w-1,cx+r);x++){
+    const d=Math.hypot(x-cx,y-cy);
+    if(d>r+.5||!floor(m,x,y))continue;
+    if(PTS.some(p=>los(m,cx+.5,cy+.5,x+p[0],y+p[1])))fn(y*m.w+x,d);
+  }
+}
+function lightMap(){
+  const lit=new Uint8Array(S.w*S.h),add=(x,y,r)=>cast(S,x,y,r,i=>lit[i]=1);
+  Object.entries(S.objs).forEach(([k,o])=>{if(o.k==='torch'){const [x,y]=k.split(',').map(Number);add(x,y,5)}});
+  Object.values(S.tokens).forEach(t=>{if(t.light>0)add(t.x,t.y,t.light)});
+  return lit;
+}
+// 0 unseen, 2 seen in light, 3 seen by darkvision
+function sightOf(tokens,lit){
+  const v=new Uint8Array(S.w*S.h);
+  tokens.forEach(t=>cast(S,t.x,t.y,t.sight,(i,d)=>{
+    if(!S.opt.dark||lit[i]||d===0)v[i]=2;else if(d<=t.dark+.5&&v[i]!==2)v[i]=3;
+  }));
+  return v;
+}
+const heroes=p=>Object.values(S.tokens).filter(t=>t.kind==='pc'&&(!p||!S.opt.own||t.owner===p));
+const bits=key=>{let s=S.explored[key];const n=S.w*S.h;if(!s||s.length!==n)s='0'.repeat(n);return s.split('')};
+const keys=()=>['all',...Object.keys(S.players)];
+function remember(){
+  const lit=S.opt.dark?lightMap():null;
+  keys().forEach(k=>{const v=sightOf(heroes(k==='all'?'':k),lit),b=bits(k);v.forEach((s,i)=>{if(s)b[i]='1'});S.explored[k]=b.join('')});
+}
+// everything one player (p='' for the whole party) is allowed to know
+function viewFor(p){
+  const lit=S.opt.dark?lightMap():null,v=sightOf(heroes(p),lit);
+  const ex=bits(S.opt.own&&p?p:'all'),n=S.w*S.h,vis=new Array(n),cells=new Array(n);
+  for(let i=0;i<n;i++){vis[i]=v[i]||(S.opt.memory&&ex[i]==='1'&&S.cells[i]!=='.'?1:0);cells[i]=vis[i]?S.cells[i]:'.'}
+  const seen=(x,y)=>inMap(S,x,y)&&vis[y*S.w+x]>0,now=(x,y)=>inMap(S,x,y)&&vis[y*S.w+x]>1;
+  const edges={},objs={},tokens={};
+  for(const [k,e] of Object.entries(S.edges)){
+    const [d,xy]=k.split(':'),[x,y]=xy.split(',').map(Number);
+    if(seen(x,y)||seen(d==='v'?x-1:x,d==='h'?y-1:y))edges[k]=e==='s'?'w':e==='l'?'d':e;
+  }
+  for(const [k,o] of Object.entries(S.objs)){const [x,y]=k.split(',').map(Number);if(seen(x,y)&&!o.hide)objs[k]={k:o.k}}
+  for(const [id,t] of Object.entries(S.tokens)){
+    let here=false;for(let a=0;a<t.size;a++)for(let b=0;b<t.size;b++)if(now(t.x+a,t.y+b))here=true;
+    const own=p&&t.owner===p;
+    if((t.hidden&&!own)||!(here||t.kind==='pc'&&!S.opt.own||own))continue;
+    tokens[id]={name:t.name,kind:t.kind,color:t.color,x:t.x,y:t.y,size:t.size,owner:t.owner};
+    if(t.kind==='pc'){tokens[id].hp=t.hp;tokens[id].max=t.max}
+  }
+  const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
+  return{t:'view',w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
+    labels:S.labels.filter(l=>!l.secret&&seen(l.x,l.y)),mine:Object.keys(S.tokens).filter(id=>p&&S.tokens[id].owner===p)};
+}
+// walking distance without crossing walls, closed doors or solid props
+function path(m,from,to){
+  const id=(x,y)=>y*m.w+x,prev=new Map([[id(from.x,from.y),null]]),q=[[from.x,from.y]];
+  for(let i=0;i<q.length;i++){
+    const [x,y]=q[i];
+    if(x===to.x&&y===to.y){const out=[];for(let k=id(x,y);k!==null;k=prev.get(k))out.unshift({x:k%m.w,y:Math.floor(k/m.w)});return out}
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const a=x+dx,b=y+dy;
+      if(!open(m,x,y,dx,dy)||solidAt(m,a,b)||prev.has(id(a,b)))continue;
+      prev.set(id(a,b),id(x,y));q.push([a,b]);
+    }
+  }
+  return null;
+}
+
+// ---------- saving, undo ----------
+const HIST=['w','h','cells','edges','objs','labels','tokens','explored','opt'];
+const snap=()=>JSON.stringify(HIST.map(k=>S[k]));
+let undoS=[],redoS=[],last='';
+function save(){ls.set('dg2',JSON.stringify(S))}
+function commit(keepHistory=true){
+  remember();
+  const now=snap();
+  if(keepHistory&&last&&now!==last){undoS.push(last);if(undoS.length>60)undoS.shift();redoS=[]}
+  last=now;save();publish();ui();draw();
+}
+function travel(from,to){
+  if(!from.length)return;
+  to.push(snap());const a=JSON.parse(from.pop());HIST.forEach((k,i)=>S[k]=a[i]);
+  last=snap();save();publish();ui();draw();
+}
+function loadState(d){
+  if(d&&d.v===2&&d.cells&&d.cells.length===d.w*d.h){S={...freshState(),...d};S.opt={...freshState().opt,...d.opt};return true}
+  if(d&&Array.isArray(d.rooms)){ // save from the previous version of the site
+    S=freshState();const c=S.cells.split(''),seen=new Set(d.explored||[]),b=new Array(c.length).fill('0');
+    d.rooms.forEach(r=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(inMap(S,x,y)){c[y*S.w+x]='s';if(seen.has(r.id))b[y*S.w+x]='1'}
+      if(r.name)S.labels.push({x:r.x,y:r.y,text:r.name,secret:false})});
+    S.cells=c.join('');S.explored={all:b.join('')};S.players=d.players||{};
+    for(const [id,t] of Object.entries(d.tokens||{}))S.tokens[id]={...newToken(t.kind),...t};
+    return true;
+  }
+  return false;
+}
+const newToken=kind=>({name:{pc:'Герой',mo:'Монстр',npc:'NPC'}[kind],kind,color:{pc:'#3b82f6',mo:'#b91c1c',npc:'#3f8f55'}[kind],x:0,y:0,size:1,owner:'',hp:10,max:10,sight:12,light:kind==='pc'?5:0,dark:0,hidden:false});
+
+// ---------- heroes described by players ----------
+// next to the start flag, else next to another hero; never on a random cell, which could reveal a secret room
+function spawnCell(){
+  const flag=Object.keys(S.objs).find(k=>S.objs[k].k==='start'),mate=heroes('')[0];
+  const from=flag?{x:+flag.split(',')[0],y:+flag.split(',')[1]}:mate;
+  if(!from||!floor(S,from.x,from.y))return null;
+  const q=[from],seen=new Set([from.x+','+from.y]);
+  for(let i=0;i<q.length;i++){
+    const {x,y}=q[i];
+    if(!solidAt(S,x,y)&&!Object.values(S.tokens).some(t=>t.x===x&&t.y===y))return{x,y};
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const k=(x+dx)+','+(y+dy);if(open(S,x,y,dx,dy)&&!seen.has(k)){seen.add(k);q.push({x:x+dx,y:y+dy})}}
+  }
+  return null;
+}
+function spawnHero(id){
+  const p=S.players[id],h=p&&p.hero;if(!h)return false;
+  if(Object.values(S.tokens).some(t=>t.owner===id)){p.made=true;return false}
+  // a hero the DM prepared under the same name is simply handed over
+  const ready=Object.values(S.tokens).find(t=>t.kind==='pc'&&!t.owner&&t.name.toLowerCase()===h.name.toLowerCase());
+  if(ready){ready.owner=id;p.made=true;return true}
+  const at=spawnCell();if(!at)return false;
+  S.tokens[uid('t')]={...newToken('pc'),name:h.name,hp:h.hp,max:h.hp,dark:h.dark?12:0,...at,owner:id};p.made=true;return true;
+}
+// once per player: a hero the DM deleted must not come back by itself
+const spawnPending=()=>Object.keys(S.players).filter(id=>!S.players[id].made).map(spawnHero).some(Boolean);
+
+// ---------- network ----------
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081'];
+let mq=null,T='',pubT=null;
+const seenAt={},online=id=>Date.now()-(seenAt[id]||0)<25000;
+function client(url,onUp,onFail){
+  if(typeof mqtt==='undefined'){net('Немає інтернету: гравці не зможуть підключитися');return}
+  const c=mqtt.connect(url,{clientId:'dndfog_'+Math.random().toString(16).slice(2,10),clean:true,reconnectPeriod:0,connectTimeout:7000,keepalive:30});
+  let up=false,dead=false;
+  const fail=()=>{if(up||dead)return;dead=true;c.end(true);onFail()};
+  c.on('error',fail);c.on('close',()=>{if(!up)fail();else if(mq===c)net('Зʼєднання втрачено, перепідключення…')});
+  setTimeout(fail,8000);
+  c.on('connect',()=>{if(dead){c.end(true);return}if(up){onUp(c,true);return}up=true;c.options.reconnectPeriod=3000;onUp(c,false)});
+}
+const send=(topic,obj)=>{if(mq&&mq.connected)mq.publish(T+topic,JSON.stringify(obj))};
+const pubTo=p=>send('/dn/'+p,paused?{t:'wait'}:viewFor(p));
+function publish(){clearTimeout(pubT);if(!paused)pubT=setTimeout(()=>Object.keys(S.players).filter(online).forEach(pubTo),120)}
+function onPlayer(m){
+  if(!m||typeof m!=='object'||typeof m.pid!=='string'||!/^[a-z0-9]{1,12}$/.test(m.pid))return;
+  if(m.t==='join'){
+    const name=String(m.name||'Гравець').slice(0,14),changed=!S.players[m.pid]||S.players[m.pid].name!==name;
+    const old=S.players[m.pid]||{},cn=String(m.hero&&m.hero.name||'').trim().slice(0,14);
+    S.players[m.pid]={name,made:old.made,hero:cn?{name:cn,hp:clamp(Math.round(+m.hero.hp)||10,1,999),dark:!!m.hero.dark}:old.hero};seenAt[m.pid]=Date.now();
+    if(!old.made&&spawnHero(m.pid)){toast(S.players[m.pid].hero.name+' приєднується');commit();return}
+    if(changed){commit();if(!old.name&&cn&&!old.made)toast('Поставте прапорець «Старт героїв», щоб зʼявився '+cn)}
+    pubTo(m.pid);ui();return;
+  }
+  if(!S.players[m.pid]||paused)return;
+  seenAt[m.pid]=Date.now();
+  if(m.t==='mv'){
+    const t=S.tokens[m.id],to={x:Math.round(m.x),y:Math.round(m.y)};
+    if(!t||t.owner!==m.pid||!floor(S,to.x,to.y))return;
+    const way=path(S,t,to);
+    if(!way){send('/dn/'+m.pid,{t:'msg',text:'Туди не пройти'});return}
+    way.slice(1,-1).forEach(c=>{t.x=c.x;t.y=c.y;remember()}); // reveal along the way
+    t.x=to.x;t.y=to.y;commit();
+  }
+  if(m.t==='door'&&S.opt.doors){
+    const k=String(m.k),e=S.edges[k],mt=/^([vh]):(\d+),(\d+)$/.exec(k);
+    if(!mt||!['d','o','l'].includes(e))return;
+    const x=+mt[2],y=+mt[3],near=[[x,y],mt[1]==='v'?[x-1,y]:[x,y-1]];
+    if(!Object.values(S.tokens).some(t=>t.owner===m.pid&&near.some(c=>c[0]===t.x&&c[1]===t.y))){send('/dn/'+m.pid,{t:'msg',text:'Підійдіть ближче до дверей'});return}
+    if(e==='l'){send('/dn/'+m.pid,{t:'msg',text:'Замкнено'});toast(S.players[m.pid].name+' смикає замкнені двері');return}
+    S.edges[k]=e==='o'?'d':'o';commit();
+  }
+}
+function startHost(resume){
+  isDM=true;
+  if(resume){
+    let ok=false;
+    try{const raw=ls.get('dg2')||ls.get('dg');ok=loadState(JSON.parse(raw))}catch(e){}
+    if(!ok){$('serr').textContent='Не вдалося прочитати збережену гру';isDM=false;return}
+  }
+  code=ls.get('code')||rndCode();ls.set('code',code);T='dndfog/v1/'+code;
+  showApp();commit(false);
+  $('bigcode').textContent=code;$('link').value=location.href.split('?')[0].split('#')[0]+'?r='+code;
+  let i=0;
+  (function next(){
+    if(i>=BROKERS.length){net('Немає звʼязку із сервером, пробуємо ще…');i=0;setTimeout(next,5000);return}
+    net('Підключення…');
+    client(BROKERS[i++],(c,again)=>{
+      mq=c;c.subscribe(T+'/up');
+      if(!again)c.on('message',(tp,pl)=>{let m;try{m=JSON.parse(pl.toString())}catch(e){return}onPlayer(m)});
+      net('Онлайн · код '+code);$('invite').hidden=false;publish();
+    },next);
+  })();
+  setInterval(renderPlayers,5000);
+}
+function startPlayer(cd,name,hero){
+  code=cd.toUpperCase();T='dndfog/v1/'+code;showApp();
+  let i=0,found=false,timer=null;
+  const hi=()=>send('/up',{t:'join',pid,name,hero});
+  // the DM may be on any of the servers, so try them until somebody answers
+  (function next(){
+    const url=BROKERS[i%BROKERS.length];i++;net('Шукаємо майстра…');
+    if(i>BROKERS.length*2)net('Майстер не відповідає. Перевірте код і чи майстер онлайн.');
+    client(url,(c,again)=>{
+      mq=c;c.subscribe(T+'/dn/'+pid,()=>hi());
+      if(again){net('Звʼязок відновлено');return}
+      c.on('message',(tp,pl)=>{
+        let m;try{m=JSON.parse(pl.toString())}catch(e){return}
+        if(!m||mq!==c)return;
+        found=true;clearTimeout(timer);net('Підключено до гри '+code);
+        if(m.t==='view'){view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true}
+        if(m.t==='wait')net('Майстер готує карту…');
+        if(m.t==='msg')toast(m.text);
+      });
+      timer=setTimeout(()=>{if(!found){mq=null;c.end(true);next()}},5000);
+    },next);
+  })();
+  setInterval(hi,10000);
+}
+
+// ---------- drawing ----------
+function dmScene(){
+  if(peek!==''){const v=viewFor(peek==='*'?'':peek);return{...v,dm:false}}
+  const lit=S.opt.dark?lightMap():null,v=sightOf(heroes(''),lit),ex=bits('all');
+  return{w:S.w,h:S.h,cells:S.cells,edges:S.edges,objs:S.objs,labels:S.labels,tokens:S.tokens,dm:true,dark:S.opt.dark,
+    vis:Array.from(v,(s,i)=>s||(ex[i]==='1'?1:0)).join('')};
+}
+let scene=null,queued=false,needFit=false,stroke=null;
+function draw(fit){
+  scene=isDM?dmScene():view;needFit=needFit||fit;
+  if(!queued){queued=true;requestAnimationFrame(paint)}
+  label();
+}
+function redraw(){if(!queued){queued=true;requestAnimationFrame(paint)}}
+// a door next to the selected token that this user may open or close
+function doorNear(){
+  const t=scene&&scene.tokens[sel];if(!t||!mine(sel)||(!isDM&&!scene.doors))return null;
+  const found=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>ekey(t.x,t.y,dx,dy)).filter(k=>['d','o','l','s'].includes(scene.edges[k]));
+  const k=found.find(k=>scene.edges[k]!=='o')||found[0];
+  return k?{k,open:scene.edges[k]==='o'}:null;
+}
+function useDoor(k){
+  if(isDM){S.edges[k]=S.edges[k]==='o'?'d':'o';commit()}
+  else if(!isDM)send('/up',{t:'door',pid,k});
+}
+function label(){
+  const dr=doorNear();$('door').hidden=!dr;if(dr)$('door').textContent=dr.open?'🚪 Зачинити':'🚪 Відчинити';
+  if(!scene){$('selname').textContent='';return}
+  const t=scene.tokens[sel],names=isDM?null:scene.names;
+  const owner=t&&(isDM?S.players[t.owner]&&S.players[t.owner].name:names[t.owner]);
+  $('selname').textContent=t?t.name+(owner?' · '+owner:'')+(t.hp!=null&&(isDM||t.kind==='pc')?' · HP '+t.hp+'/'+t.max:''):(isDM?'Оберіть фішку':(view.mine.length?'Торкніться своєї фішки':'Чекаємо фішку від майстра'));
+}
+const fogCv=document.createElement('canvas'),fg2=fogCv.getContext('2d');
+const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5;return n-Math.floor(n)};
+function fit(){
+  if(!scene)return;
+  // fit to the drawn part of the map
+  let a=1e9,b=1e9,c=-1,d=-1;
+  for(let y=0;y<scene.h;y++)for(let x=0;x<scene.w;x++)if(scene.cells[y*scene.w+x]!=='.'){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}
+  if(c<0){a=0;b=0;c=scene.w-1;d=scene.h-1}
+  const W=cv.clientWidth,H=cv.clientHeight;
+  cam.s=clamp(Math.min(W/((c-a+3)*Z),H/((d-b+3)*Z)),.25,1.6);
+  cam.x=(a+c+1)/2*Z-W/2/cam.s;cam.y=(b+d+1)/2*Z-H/2/cam.s;
+}
+function paint(){
+  queued=false;
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(!W)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#050403';g.fillRect(0,0,cv.width,cv.height);
+  const m=scene;
+  if(!m){g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#a39a86';g.font='16px system-ui';g.fillText('Карта зʼявиться, коли майстер відповість',16,40);return}
+  if(needFit){fit();needFit=false}
+  g.setTransform(dpr*cam.s,0,0,dpr*cam.s,-cam.x*cam.s*dpr,-cam.y*cam.s*dpr);
+  const x0=clamp(Math.floor(cam.x/Z)-1,0,m.w),y0=clamp(Math.floor(cam.y/Z)-1,0,m.h),x1=clamp(Math.ceil((cam.x+W/cam.s)/Z)+1,0,m.w),y1=clamp(Math.ceil((cam.y+H/cam.s)/Z)+1,0,m.h);
+  if(m.dm){
+    g.strokeStyle='rgba(255,235,200,.07)';g.lineWidth=1/cam.s;g.beginPath();
+    for(let x=0;x<=m.w;x++){g.moveTo(x*Z,0);g.lineTo(x*Z,m.h*Z)}
+    for(let y=0;y<=m.h;y++){g.moveTo(0,y*Z);g.lineTo(m.w*Z,y*Z)}
+    g.stroke();
+  }
+  // floors
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const k=m.cells[y*m.w+x];if(k==='.')continue;
+    const X=x*Z,Y=y*Z,h=hash(x,y);
+    g.fillStyle=(FLOORS[k]||FLOORS.s)[1];g.fillRect(X,Y,Z+.5,Z+.5);
+    g.fillStyle=h>.5?'rgba(255,255,255,'+(h-.5)*.14+')':'rgba(0,0,0,'+(.5-h)*.18+')';g.fillRect(X,Y,Z,Z);
+    g.strokeStyle='rgba(30,18,4,.22)';g.lineWidth=1;g.strokeRect(X+.5,Y+.5,Z-1,Z-1);
+    if(k==='w'){g.beginPath();for(const q of [.33,.66]){g.moveTo(X,Y+Z*q);g.lineTo(X+Z,Y+Z*q)}g.stroke()}
+    if(k==='q'||k==='l'){g.strokeStyle=k==='q'?'rgba(210,240,255,.4)':'rgba(255,210,80,.6)';g.beginPath();g.moveTo(X+5,Y+12+h*8);g.quadraticCurveTo(X+16,Y+6+h*8,X+27,Y+12+h*8);g.stroke()}
+  }
+  g.textAlign='center';g.textBaseline='middle';
+  for(const [k,o] of Object.entries(m.objs)){
+    const [x,y]=k.split(',').map(Number),X=x*Z+Z/2,Y=y*Z+Z/2;
+    g.globalAlpha=o.hide?.5:1;
+    if(o.k==='column'){g.fillStyle='#5b5145';g.strokeStyle='#1b140a';g.lineWidth=3;g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.stroke()}
+    else{g.fillStyle='#000';g.font='21px system-ui,"Segoe UI Emoji","Apple Color Emoji"';g.fillText((OBJS[o.k]||OBJS.rock)[0],X,Y+1)}
+    g.globalAlpha=1;
+  }
+  // torch glow
+  for(const [k,o] of Object.entries(m.objs))if(o.k==='torch'){
+    const [x,y]=k.split(',').map(Number),X=x*Z+Z/2,Y=y*Z+Z/2,gr=g.createRadialGradient(X,Y,4,X,Y,Z*2.5);
+    gr.addColorStop(0,'rgba(255,170,60,.35)');gr.addColorStop(1,'rgba(255,170,60,0)');
+    g.save();g.beginPath();cast(m,x,y,3,i=>g.rect(i%m.w*Z,Math.floor(i/m.w)*Z,Z,Z));g.clip();g.fillStyle=gr;g.fillRect(X-Z*3,Y-Z*3,Z*6,Z*6);g.restore();
+  }
+  // fog: a small mask stretched over the map gives soft edges
+  const F=4,alpha=m.dm?[.45,.28,0,.18]:[1,.62,0,.3];
+  fogCv.width=(m.w+2)*F;fogCv.height=(m.h+2)*F;
+  for(let y=-1;y<=m.h;y++)for(let x=-1;x<=m.w;x++){
+    const inside=inMap(m,x,y),v=inside?+m.vis[y*m.w+x]:0,a=m.dm&&(!inside||m.cells[y*m.w+x]==='.')?0:alpha[v];
+    if(a){fg2.fillStyle=v===3?'rgba(30,45,80,'+a+')':'rgba(5,4,3,'+a+')';fg2.fillRect((x+1)*F,(y+1)*F,F,F)}
+  }
+  g.imageSmoothingEnabled=true;g.drawImage(fogCv,-Z,-Z,(m.w+2)*Z,(m.h+2)*Z);
+  // walls and doors stay crisp above the fog
+  const seen=(x,y)=>inMap(m,x,y)&&m.cells[y*m.w+x]!=='.'?(m.dm?2:+m.vis[y*m.w+x]):0;
+  const wall=(X,Y,X2,Y2,e,v)=>{
+    g.lineCap='square';
+    if(!e||e==='w'){g.strokeStyle=v>1?'#2a1d0e':'#514636';g.lineWidth=5;g.beginPath();g.moveTo(X,Y);g.lineTo(X2,Y2);g.stroke();return}
+    const px=(X2-X)/Z,py=(Y2-Y)/Z,P=(a,b)=>[X+px*a-py*b,Y+py*a+px*b];
+    const line=(a,b,w,c)=>{g.lineWidth=w;g.strokeStyle=c;g.beginPath();g.moveTo(...P(a[0],a[1]));g.lineTo(...P(b[0],b[1]));g.stroke()};
+    g.lineCap='butt';line([0,0],[6,0],5,'#2a1d0e');line([26,0],[32,0],5,'#2a1d0e');
+    const col=e==='s'?'#9b5de5':e==='l'?'#d9a21b':'#8a4b1f';
+    if(e==='o')line([6,0],[9,18],5,col);else{line([5,0],[27,0],10,'#1b0f05');line([7,0],[25,0],6,col);if(e==='l')line([14,0],[18,0],6,'#fff1b0')}
+  };
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    for(const d of ['h','v']){
+      const e=m.edges[d+':'+x+','+y],a=seen(x,y),b=d==='h'?seen(x,y-1):seen(x-1,y);
+      const solidA=inMap(m,x,y)&&m.cells[y*m.w+x]!=='.',nx=d==='v'?x-1:x,ny=d==='h'?y-1:y,solidB=inMap(m,nx,ny)&&m.cells[ny*m.w+nx]!=='.';
+      // outer walls are drawn where seen floor meets rock
+      const outer=solidA!==solidB&&(a||b);
+      if(!(outer||(e&&(a||b))))continue;
+      // a player must not learn about rock behind cells that are still unexplored
+      if(!m.dm&&outer&&!e){const ox=solidA?nx:x,oy=solidA?ny:y;if(inMap(m,ox,oy)&&+m.vis[oy*m.w+ox])continue}
+      wall(x*Z,y*Z,(x+(d==='h'))*Z,(y+(d==='v'))*Z,e,Math.max(a,b));
+    }
+  }
+  for(const l of m.labels){
+    g.font='italic 14px Georgia,serif';g.textAlign='left';g.textBaseline='top';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.75)';
+    const t=(l.secret?'🔒 ':'')+l.text;g.strokeText(t,l.x*Z+5,l.y*Z+5);g.fillStyle=l.secret?'#d9b3ff':'#fff3d6';g.fillText(t,l.x*Z+5,l.y*Z+5);
+  }
+  for(const [id,t] of Object.entries(m.tokens)){
+    const sz=t.size*Z,cx=t.x*Z+sz/2,cy=t.y*Z+sz/2,rad=sz/2-3;
+    g.globalAlpha=t.hidden?.5:1;
+    g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.arc(cx,cy+2,rad+1,0,7);g.fill();
+    const gr=g.createRadialGradient(cx-rad*.3,cy-rad*.4,1,cx,cy,rad);gr.addColorStop(0,'#fff8');gr.addColorStop(.5,t.color);gr.addColorStop(1,t.color);
+    g.fillStyle=t.color;g.beginPath();g.arc(cx,cy,rad,0,7);g.fill();g.fillStyle=gr;g.fill();
+    g.lineWidth=id===sel?4:2;g.strokeStyle=id===sel?'#fff':(!isDM&&view.mine.includes(id)?'#f2c14e':'#1b140a');g.stroke();
+    g.font='bold '+(13+t.size*2)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#000';
+    const L=(t.name||'?')[0].toUpperCase();g.strokeText(L,cx,cy);g.fillStyle='#fff';g.fillText(L,cx,cy);
+    if(t.max>0&&t.hp!=null){const w=sz-8,f=clamp(t.hp/t.max,0,1);g.fillStyle='#000';g.fillRect(cx-w/2-1,t.y*Z+sz-5,w+2,5);g.fillStyle=f>.5?'#4fae6f':f>.25?'#d9a21b':'#d64532';g.fillRect(cx-w/2,t.y*Z+sz-4,w*f,3)}
+    g.globalAlpha=1;
+  }
+  if(stroke&&stroke.rect){const r=norm(stroke);g.fillStyle='rgba(224,137,79,.25)';g.fillRect(r.x*Z,r.y*Z,r.w*Z,r.h*Z);g.strokeStyle='#e0894f';g.lineWidth=2;g.strokeRect(r.x*Z,r.y*Z,r.w*Z,r.h*Z)}
+}
+
+// ---------- editing ----------
+const norm=d=>({x:Math.min(d.x0,d.x1),y:Math.min(d.y0,d.y1),w:Math.abs(d.x1-d.x0)+1,h:Math.abs(d.y1-d.y0)+1});
+const setCell=(x,y,k)=>{const i=y*S.w+x;S.cells=S.cells.slice(0,i)+k+S.cells.slice(i+1)};
+function clearCell(x,y){
+  setCell(x,y,'.');delete S.objs[x+','+y];
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])if(!floor(S,x+dx,y+dy))delete S.edges[ekey(x,y,dx,dy)];
+  S.labels=S.labels.filter(l=>l.x!==x||l.y!==y);
+}
+function makeRoom(r,walls){
+  for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
+    setCell(x,y,floorKind);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const a=x+dx,b=y+dy,k=ekey(x,y,dx,dy),inside=a>=r.x&&a<r.x+r.w&&b>=r.y&&b<r.y+r.h;
+      if(inside){if(S.edges[k]==='w')delete S.edges[k]}
+      else if(walls&&floor(S,a,b)&&!S.edges[k])S.edges[k]='w';
+    }
+  }
+}
+function brush(c,prev){
+  setCell(c.x,c.y,floorKind);
+  if(prev){ // walk cell by cell so that a fast swipe leaves no gaps, and break walls on the way
+    let {x,y}=prev;
+    while(x!==c.x||y!==c.y){
+      const dx=x!==c.x?Math.sign(c.x-x):0,dy=dx?0:Math.sign(c.y-y);
+      setCell(x+dx,y+dy,floorKind);if(S.edges[ekey(x,y,dx,dy)]==='w')delete S.edges[ekey(x,y,dx,dy)];x+=dx;y+=dy;
+    }
+  }
+}
+function nearEdge(p){
+  const x=Math.floor(p.x),y=Math.floor(p.y),fx=p.x-x,fy=p.y-y,d=[fx,1-fx,fy,1-fy],m=Math.min(...d),i=d.indexOf(m);
+  const k=['v:'+x+','+y,'v:'+(x+1)+','+y,'h:'+x+','+y,'h:'+x+','+(y+1)][i];
+  return{k,dist:m};
+}
+const edgeOK=k=>{const [d,xy]=k.split(':'),[x,y]=xy.split(',').map(Number);return inMap(S,x,y)||inMap(S,d==='v'?x-1:x,d==='h'?y-1:y)};
+function generate(){
+  S={...S,...blankMap(S.w,S.h),explored:{}};
+  const rooms=[],rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),room=new Int16Array(S.w*S.h);
+  for(let n=0;n<300&&rooms.length<Math.round(S.w*S.h/110);n++){
+    const w=rnd(3,8),h=rnd(3,6),x=rnd(1,S.w-w-2),y=rnd(1,S.h-h-2);
+    if(x<1||y<1||rooms.some(r=>x<r.x+r.w+2&&x+w+2>r.x&&y<r.y+r.h+2&&y+h+2>r.y))continue;
+    rooms.push({x,y,w,h});
+    for(let b=y;b<y+h;b++)for(let a=x;a<x+w;a++){setCell(a,b,'s');room[b*S.w+a]=rooms.length}
+  }
+  const used=new Set(),mid=r=>({x:r.x+(r.w>>1),y:r.y+(r.h>>1)});
+  rooms.sort((a,b)=>a.x-b.x);
+  for(let i=1;i<rooms.length;i++){
+    let {x,y}=mid(rooms[i-1]);const t=mid(rooms[i]);
+    while(x!==t.x||y!==t.y){
+      const dx=x!==t.x?Math.sign(t.x-x):0,dy=dx?0:Math.sign(t.y-y);used.add(ekey(x,y,dx,dy));x+=dx;y+=dy;
+      if(!floor(S,x,y))setCell(x,y,'s');
+    }
+  }
+  for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++)for(const [dx,dy] of [[1,0],[0,1]]){
+    if(!floor(S,x,y)||!floor(S,x+dx,y+dy))continue;
+    const a=room[y*S.w+x],b=room[(y+dy)*S.w+x+dx],k=ekey(x,y,dx,dy);
+    if(a===b)continue;
+    if(!used.has(k))S.edges[k]='w';else if(Math.random()<.7)S.edges[k]='d';
+  }
+  rooms.forEach((r,i)=>{
+    S.objs[r.x+','+r.y]={k:'torch'};
+    if(i&&Math.random()<.5)S.objs[(r.x+r.w-1)+','+(r.y+r.h-1)]={k:['chest','barrel','table','skull','altar'][rnd(0,4)]};
+    S.labels.push({x:r.x+1,y:r.y,text:String(i+1),secret:true});
+  });
+  if(rooms[0]){const r=rooms[0];S.objs[(r.x+1)+','+(r.y+1)]={k:'start',hide:true}}
+  // move the existing tokens: heroes into the first room, others into the last
+  const n={a:0,b:0};
+  Object.values(S.tokens).forEach(t=>{const hero=t.kind==='pc',r=rooms[hero?0:rooms.length-1],i=n[hero?'a':'b']++;if(r){t.x=r.x+i%r.w;t.y=r.y+Math.floor(i/r.w)%r.h}});
+}
+function freeCell(){
+  const W=cv.clientWidth,H=cv.clientHeight,cx=(cam.x+W/2/cam.s)/Z,cy=(cam.y+H/2/cam.s)/Z;
+  let best=null,bd=1e9;
+  for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++){
+    if(!floor(S,x,y)||solidAt(S,x,y)||Object.values(S.tokens).some(t=>t.x===x&&t.y===y))continue;
+    const d=Math.hypot(x+.5-cx,y+.5-cy);if(d<bd){bd=d;best={x,y}}
+  }
+  return best;
+}
+function addToken(kind,base){
+  const at=freeCell();if(!at){toast('Спершу намалюйте кімнату');return}
+  const id=uid('t');S.tokens[id]={...(base||newToken(kind)),...at,owner:''};
+  if(!base){const n=Object.values(S.tokens).filter(t=>t.kind===kind).length;S.tokens[id].name+=n>1?' '+n:''}
+  sel=id;commit();
+}
+
+// ---------- input ----------
+function world(e){const b=cv.getBoundingClientRect();return{x:(cam.x+(e.clientX-b.left)/cam.s)/Z,y:(cam.y+(e.clientY-b.top)/cam.s)/Z}}
+function cellOf(p){const m=scene;return{x:clamp(Math.floor(p.x),0,m.w-1),y:clamp(Math.floor(p.y),0,m.h-1)}}
+function zoomAt(f,px,py){
+  const b=cv.getBoundingClientRect();if(px==null){px=b.width/2;py=b.height/2}
+  const s=clamp(cam.s*f,.2,3);cam.x+=px/cam.s-px/s;cam.y+=py/cam.s-py/s;cam.s=s;redraw();
+}
+// free = the DM drags a token and may put it anywhere; otherwise walls are respected
+function moveToken(id,c,free){
+  if(isDM){
+    const t=S.tokens[id];if(!t||(t.x===c.x&&t.y===c.y))return;
+    if(!free){
+      const way=path(S,t,c);if(!way){toast('Туди не пройти');return}
+      way.slice(1,-1).forEach(q=>{t.x=q.x;t.y=q.y;remember()});
+    }
+    t.x=c.x;t.y=c.y;commit();
+  }
+  else if(view&&view.mine.includes(id))send('/up',{t:'mv',pid,id,x:c.x,y:c.y});
+}
+function step(dx,dy){
+  const t=scene&&scene.tokens[sel];if(!t)return;
+  const c={x:clamp(t.x+dx,0,scene.w-1),y:clamp(t.y+dy,0,scene.h-1)};
+  const m=isDM?S:scene;
+  if((c.x===t.x&&c.y===t.y)||!open(m,t.x,t.y,dx,dy)||solidAt(m,c.x,c.y)){toast('Тут не пройти');return}
+  moveToken(sel,c);
+}
+const mine=(id)=>isDM||view.mine.includes(id);
+const tokenAt=c=>Object.entries(scene.tokens).reverse().find(([id,t])=>c.x>=t.x&&c.y>=t.y&&c.x<t.x+t.size&&c.y<t.y+t.size&&mine(id));
+function tap(p){
+  const c=cellOf(p),hit=tokenAt(c),e=nearEdge(p),door=['d','o','l','s'].includes(scene.edges[e.k]);
+  // the door line wins over a token standing next to it
+  if(door&&e.dist<(hit?.2:.3)){useDoor(e.k);return}
+  if(hit){sel=hit[0];ui();draw();return}
+  if(sel&&floor(scene,c.x,c.y))moveToken(sel,c);
+}
+function paintAt(p){
+  const s=stroke,c=cellOf(p),inside=inMap(S,Math.floor(p.x),Math.floor(p.y));
+  if(s.rect){s.x1=c.x;s.y1=c.y;redraw();return}
+  if(s.tool==='wall'){
+    const a=s.last||p,n=Math.max(1,Math.ceil(Math.hypot(p.x-a.x,p.y-a.y)/.1));s.last=p;
+    for(let i=1;i<=n;i++){
+      const q={x:a.x+(p.x-a.x)*i/n,y:a.y+(p.y-a.y)*i/n},e=nearEdge(q);
+      // skip points near grid corners, where the crossing line would be picked up by accident
+      const corner=Math.abs(q.x-Math.round(q.x))<.25&&Math.abs(q.y-Math.round(q.y))<.25;
+      if(corner||e.dist>.3||!edgeOK(e.k)||s.done.has(e.k))continue;
+      if(s.mode===undefined)s.mode=!S.edges[e.k];
+      s.done.add(e.k);if(s.mode)S.edges[e.k]='w';else delete S.edges[e.k];
+    }
+  }else{
+    if(!inside)return;
+    const k=c.x+','+c.y;
+    if(s.prev&&s.prev.x===c.x&&s.prev.y===c.y)return;
+    if(s.tool==='brush')brush(c,s.prev);
+    else if(s.tool==='erase')clearCell(c.x,c.y);
+    else if(s.tool==='reveal'||s.tool==='hide'){
+      const all=keys();
+      for(let y=c.y-1;y<=c.y+1;y++)for(let x=c.x-1;x<=c.x+1;x++)if(inMap(S,x,y))all.forEach(key=>{const b=bits(key);b[y*S.w+x]=s.tool==='reveal'?'1':'0';S.explored[key]=b.join('')});
+    }
+    s.prev=c;
+  }
+  draw();
+}
+const ptrs=new Map();let gesture=null;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size>1){ // two fingers: cancel the stroke, pan and zoom instead
+    if(stroke){const a=JSON.parse(stroke.before);HIST.forEach((k,i)=>S[k]=a[i]);stroke=null;draw()}
+    gesture={pinch:true};return;
+  }
+  if(!scene)return;
+  const p=world(e),c=cellOf(p),inside=inMap(scene,Math.floor(p.x),Math.floor(p.y));
+  gesture={sx:e.clientX,sy:e.clientY,moved:false,p};
+  if(e.button===1||e.button===2){gesture.pan=true;return}
+  if(!isDM||tool==='move'||peek!==''){const hit=inside&&tokenAt(c);if(hit){gesture.token=hit[0];sel=hit[0];ui();draw()}return}
+  if(tool==='door'){
+    const ed=nearEdge(p);if(!edgeOK(ed.k))return;
+    if(S.edges[ed.k]===doorKind)delete S.edges[ed.k];else S.edges[ed.k]=doorKind;commit();gesture=null;return;
+  }
+  if(tool==='obj'){
+    if(!floor(S,c.x,c.y)||!inside){toast('Предмети ставляться на підлогу');return}
+    const k=c.x+','+c.y;
+    if(S.objs[k]&&S.objs[k].k===objKind)delete S.objs[k];else S.objs[k]={k:objKind,hide:$('ohide').checked||objKind==='trap'||objKind==='start'};
+    spawnPending();
+    commit();gesture=null;return;
+  }
+  if(tool==='label'){
+    if(!inside)return;
+    const i=S.labels.findIndex(l=>l.x===c.x&&l.y===c.y),text=$('ltext').value.trim();
+    if(i>=0)S.labels.splice(i,1);
+    if(text)S.labels.push({x:c.x,y:c.y,text,secret:$('lsecret').checked});else if(i<0)toast('Введіть текст підпису');
+    commit();gesture=null;return;
+  }
+  stroke={tool,before:snap(),done:new Set()};
+  if(tool==='room'){if(!inside){stroke=null;return}Object.assign(stroke,{rect:true,x0:c.x,y0:c.y})}
+  paintAt(p);
+});
+cv.addEventListener('pointermove',e=>{
+  const old=ptrs.get(e.pointerId);if(!old)return;
+  const cur={x:e.clientX,y:e.clientY};
+  if(ptrs.size===2){
+    const o=[...ptrs.entries()].find(([id])=>id!==e.pointerId)[1],b=cv.getBoundingClientRect();
+    const d0=Math.hypot(old.x-o.x,old.y-o.y),d1=Math.hypot(cur.x-o.x,cur.y-o.y);
+    cam.x-=(cur.x-old.x)/2/cam.s;cam.y-=(cur.y-old.y)/2/cam.s;
+    if(d0>10)zoomAt(d1/d0,(cur.x+o.x)/2-b.left,(cur.y+o.y)/2-b.top);else redraw();
+    ptrs.set(e.pointerId,cur);return;
+  }
+  ptrs.set(e.pointerId,cur);
+  if(!gesture||gesture.pinch)return;
+  if(stroke){paintAt(world(e));return}
+  if(Math.hypot(cur.x-gesture.sx,cur.y-gesture.sy)>8)gesture.moved=true;
+  if(gesture.moved&&!gesture.token){cam.x-=(cur.x-old.x)/cam.s;cam.y-=(cur.y-old.y)/cam.s;redraw()}
+});
+function finish(e,cancel){
+  if(!ptrs.delete(e.pointerId))return;
+  const gs=gesture;
+  if(ptrs.size)return;
+  gesture=null;
+  if(stroke){
+    const s=stroke;stroke=null;
+    if(s.rect)makeRoom(norm(s),$('rwalls').checked);
+    commit();return;
+  }
+  if(!gs||gs.pinch||gs.pan||cancel)return;
+  if(gs.token){if(!gs.moved)tap(gs.p);else{const c=cellOf(world(e));if(floor(scene,c.x,c.y))moveToken(gs.token,c,true)}}
+  else if(!gs.moved)tap(gs.p);
+}
+cv.addEventListener('pointerup',e=>finish(e,false));
+cv.addEventListener('pointercancel',e=>finish(e,true));
+cv.addEventListener('wheel',e=>{e.preventDefault();const b=cv.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-b.left,e.clientY-b.top)},{passive:false});
+new ResizeObserver(()=>redraw()).observe($('stage'));
+addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$('app').hidden)return;
+  const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  if(arrows[e.key]){e.preventDefault();step(...arrows[e.key]);return}
+  if(!isDM)return;
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();e.shiftKey?travel(redoS,undoS):travel(undoS,redoS)}
+  else if((e.ctrlKey||e.metaKey)&&e.code==='KeyY'){e.preventDefault();travel(redoS,undoS)}
+  else if(e.key==='Delete')$('del').click();
+  else if(!e.ctrlKey&&!e.metaKey){const t={KeyV:'move',KeyR:'room',KeyB:'brush',KeyE:'erase',KeyW:'wall',KeyD:'door',KeyO:'obj',KeyT:'label'}[e.code];if(t)setTool(t)}
+});
+$('door').onclick=()=>{const d=doorNear();if(d)useDoor(d.k)};
+$$('[data-d]').forEach(b=>b.onclick=()=>step(...b.dataset.d.split(',').map(Number)));
+$('zin').onclick=()=>zoomAt(1.3);$('zout').onclick=()=>zoomAt(1/1.3);$('zfit').onclick=()=>draw(true);
+$('undo').onclick=()=>travel(undoS,redoS);$('redo').onclick=()=>travel(redoS,undoS);
+
+// ---------- panels ----------
+const HINT={move:'Торкніться клітинки, щоб пройти (стіни не пускають). Перетягуванням майстер переносить фішку куди завгодно. Дотик по дверях відчиняє їх. Порожнє місце тягніть, щоб рухати карту.',room:'Протягніть прямокутник.',brush:'Малюйте коридор. Стіни на шляху зникають.',erase:'Проведіть по клітинках, щоб повернути камінь.',wall:'Проведіть уздовж ліній сітки. Повторно по стіні — прибрати.',door:'Торкніться лінії між клітинками. Повторно — прибрати.',obj:'Торкніться клітинки. Повторно — прибрати. Смолоскип дає світло.',label:'Торкніться клітинки. З порожнім текстом — прибрати.',reveal:'Проведіть, щоб відкрити гравцям ділянку.',hide:'Проведіть, щоб знову сховати досліджене.'};
+function setTool(t){
+  tool=t;peek='';$('peek').value='';
+  $$('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('hint').textContent=HINT[t];
+  $('o-floor').hidden=!['room','brush'].includes(t);$('o-room').hidden=t!=='room';$('o-door').hidden=t!=='door';$('o-obj').hidden=t!=='obj';$('o-label').hidden=t!=='label';
+  draw();
+}
+$$('[data-t]').forEach(b=>b.onclick=()=>setTool(b.dataset.t));
+function choices(box,entries,get,set){
+  entries.forEach(([k,html])=>{const b=document.createElement('button');b.innerHTML=html;b.dataset.k=k;b.onclick=()=>{set(k);[...box.children].forEach(x=>x.classList.toggle('on',x.dataset.k===k))};if(k===get)b.className='on';box.appendChild(b)});
+}
+choices($('floors'),Object.entries(FLOORS).map(([k,[n,c]])=>[k,'<i style="background:'+c+';height:14px;border-radius:4px;margin-bottom:3px"></i>'+n]),floorKind,k=>floorKind=k);
+choices($('doors'),Object.entries(DOORS),doorKind,k=>doorKind=k);
+choices($('objs'),Object.entries(OBJS).map(([k,[i,n]])=>[k,'<i>'+i+'</i>'+n]),objKind,k=>objKind=k);
+$$('[data-p]').forEach(b=>b.onclick=()=>{
+  $$('.panel').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.p);$$('[data-p]').forEach(x=>x.classList.toggle('on',x===b));
+  if(['reveal','hide'].includes(tool)&&b.dataset.p!=='fog')setTool('move');
+});
+function options(s,list,value){
+  s.innerHTML='';list.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)});s.value=value;
+}
+function renderPlayers(){
+  if(!isDM)return;
+  const ent=Object.entries(S.players),box=$('plist');box.innerHTML=ent.length?'':'<div class="lbl">Поки нікого. Надішліть друзям посилання.</div>';
+  ent.forEach(([id,p])=>{
+    const d=document.createElement('div');d.className='item';
+    const dot=document.createElement('span');dot.className='dot'+(online(id)?' on':'');
+    const nm=document.createElement('span');nm.textContent=p.name;nm.style.flex=1;
+    const x=document.createElement('button');x.textContent='✕';x.title='Прибрати гравця';
+    x.onclick=()=>{delete S.players[id];delete S.explored[id];Object.values(S.tokens).forEach(t=>{if(t.owner===id)t.owner=''});commit()};
+    const h=p.hero;if(h)nm.textContent+=' — '+h.name+', HP '+h.hp+(h.dark?', темний зір':'');
+    d.append(dot,nm);
+    if(h&&!Object.values(S.tokens).some(t=>t.owner===id)){
+      const add=document.createElement('button');add.textContent='Поставити';
+      add.onclick=()=>{if(spawnHero(id))commit();else toast('Спершу поставте прапорець «Старт героїв»')};d.appendChild(add);
+    }
+    d.appendChild(x);box.appendChild(d);
+  });
+  const who=ent.map(([id,p])=>[id,p.name+(online(id)?'':' (офлайн)')]);
+  if(document.activeElement!==$('t-owner'))options($('t-owner'),[['','— без власника —'],...who],(S.tokens[sel]||{}).owner||'');
+  if(document.activeElement!==$('peek'))options($('peek'),[['','Майстра (усе видно)'],['*','Усієї групи'],...who],peek);
+}
+const TF=['name','color','hp','max','size','sight','light','dark'];
+function ui(){
+  if(!isDM)return;
+  $('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length;
+  const box=$('tlist');box.innerHTML='';
+  Object.entries(S.tokens).forEach(([id,t])=>{
+    const d=document.createElement('div');d.className='item'+(id===sel?' on':'');
+    const dot=document.createElement('span');dot.className='dot';dot.style.background=t.color;
+    const nm=document.createElement('span');nm.textContent=t.name+(t.hidden?' (прихована)':'');nm.style.flex=1;
+    const hp=document.createElement('span');hp.className='lbl';hp.textContent=t.hp+'/'+t.max;
+    d.append(dot,nm,hp);d.onclick=()=>{sel=id;ui();draw()};box.appendChild(d);
+  });
+  const t=S.tokens[sel];$('tform').hidden=!t;
+  if(t){TF.forEach(k=>{if(document.activeElement!==$('t-'+k))$('t-'+k).value=t[k]});$('t-hidden').checked=t.hidden}
+  ['dark','own','memory','doors'].forEach(k=>$('f-'+k).checked=S.opt[k]);
+  if(document.activeElement!==$('mw'))$('mw').value=S.w;if(document.activeElement!==$('mh'))$('mh').value=S.h;
+  renderPlayers();
+}
+const LIM={hp:[0,9999],max:[0,9999],size:[1,3],sight:[0,30],light:[0,20],dark:[0,30]};
+TF.forEach(k=>$('t-'+k).onchange=e=>{const t=S.tokens[sel];if(!t)return;let v=e.target.value;if(LIM[k])v=clamp(Math.round(+v)||0,...LIM[k]);else v=v.slice(0,14);t[k]=v;commit()});
+$('t-hidden').onchange=e=>{const t=S.tokens[sel];if(t){t.hidden=e.target.checked;commit()}};
+$('t-owner').onchange=e=>{const t=S.tokens[sel];if(t){t.owner=e.target.value;e.target.blur();commit()}};
+$('addpc').onclick=()=>addToken('pc');$('addmo').onclick=()=>addToken('mo');$('addnpc').onclick=()=>addToken('npc');
+$('dup').onclick=()=>{const t=S.tokens[sel];if(t)addToken(t.kind,{...t})};
+$('del').onclick=()=>{if(S.tokens[sel]){delete S.tokens[sel];sel=null;commit()}};
+['dark','own','memory','doors'].forEach(k=>$('f-'+k).onchange=e=>{S.opt[k]=e.target.checked;commit()});
+$('peek').onchange=e=>{peek=e.target.value;e.target.blur();draw()};
+$('reset').onclick=()=>{S.explored={};commit()};
+$('revealall').onclick=()=>{const b=Array.from(S.cells,c=>c==='.'?'0':'1').join('');keys().forEach(k=>S.explored[k]=b);commit()};
+$('resize').onclick=()=>{
+  const w=clamp(Math.round(+$('mw').value)||S.w,10,80),h=clamp(Math.round(+$('mh').value)||S.h,10,60);
+  const re=(s,fill)=>{let o='';for(let y=0;y<h;y++)for(let x=0;x<w;x++)o+=x<S.w&&y<S.h?s[y*S.w+x]:fill;return o};
+  const cells=re(S.cells,'.');Object.keys(S.explored).forEach(k=>S.explored[k]=re(S.explored[k],'0'));
+  S.w=w;S.h=h;S.cells=cells;
+  Object.keys(S.objs).forEach(k=>{const [x,y]=k.split(',').map(Number);if(x>=w||y>=h)delete S.objs[k]});
+  Object.keys(S.edges).forEach(k=>{const [x,y]=k.slice(2).split(',').map(Number);if(x>w||y>h)delete S.edges[k]});
+  S.labels=S.labels.filter(l=>l.x<w&&l.y<h);
+  Object.values(S.tokens).forEach(t=>{t.x=Math.min(t.x,w-1);t.y=Math.min(t.y,h-1)});
+  commit();draw(true);
+};
+$('gen').onclick=()=>{if(S.cells.replace(/\./g,'')&&!confirm('Замінити поточну карту випадковою?'))return;generate();commit();draw(true)};
+$('clear').onclick=()=>{if(!confirm('Очистити всю карту?'))return;S={...S,...blankMap(S.w,S.h),explored:{}};commit()};
+$('exp').onclick=()=>{
+  const a=document.createElement('a'),{players,...map}=S;
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(map)],{type:'application/json'}));a.download='karta-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const players=S.players;
+  try{const d=JSON.parse(await f.text());if(!loadState(d))throw 0;S.players=players;S.explored={};sel=null;commit();draw(true)}
+  catch(err){toast('Це не файл карти')}
+};
+$('pause').onclick=()=>{
+  paused=!paused;$('pause').classList.toggle('on',paused);$('pause').textContent=paused?'▶ Показати гравцям':'⏸ Пауза';
+  if(paused)Object.keys(S.players).forEach(pubTo);else publish();
+};
+$('invite').onclick=()=>document.querySelector('[data-p="game"]').click();
+$('share').onclick=()=>{
+  const link=$('link').value;
+  if(navigator.share)navigator.share({title:'Підземелля',text:'Код гри: '+code,url:link}).catch(()=>{});
+  else if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>toast('Посилання скопійовано')).catch(()=>{});
+};
+
+// ---------- start ----------
+function showApp(){
+  $('start').hidden=true;$('app').hidden=false;
+  $('role').textContent=isDM?'Майстер':'Гравець';
+  $('app').classList.toggle('player',!isDM);
+  $('side').hidden=!isDM;$('pause').hidden=!isDM;$('undo').hidden=$('redo').hidden=!isDM;
+  if(isDM){setTool('move');ui()}
+  draw(true);
+}
+if(/netlify\.app$/.test(location.hostname))document.body.classList.add('nl');
+const qr=new URLSearchParams(location.search).get('r');
+if(qr){$('hostbox').hidden=true;$('code').value=qr}
+$('pname').value=ls.get('name')||'';
+try{const h=JSON.parse(ls.get('hero'))||{};$('cname').value=h.name||'';$('chp').value=h.hp||'';$('cdark').checked=!!h.dark}catch(e){}
+const saved=ls.get('dg2')||ls.get('dg');
+if(saved&&!qr)$('resume').hidden=false;
+$('mk').onclick=()=>{if(saved&&!confirm('Почати з чистої карти? Збережену гру буде замінено.'))return;startHost(false)};
+$('resume').onclick=()=>startHost(true);
+$('jn').onclick=()=>{
+  const c=$('code').value.trim(),n=$('pname').value.trim();
+  const hero={name:$('cname').value.trim(),hp:Math.round(+$('chp').value),dark:$('cdark').checked};
+  if(!c||!n||!hero.name||!(hero.hp>0)){$('serr').textContent='Заповніть код, своє імʼя, імʼя персонажа та HP';return}
+  ls.set('name',n);ls.set('hero',JSON.stringify(hero));startPlayer(c,n,hero);
+};
+</script>
+</body>
+</html>
