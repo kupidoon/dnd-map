@@ -88,7 +88,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 #sheetx{white-space:pre-wrap;font-size:13px;line-height:1.5;background:var(--card);border-radius:8px;padding:10px;margin-bottom:10px}
 #attackfx{position:fixed;z-index:60;pointer-events:none;color:#ffdca0;font-size:28px;text-shadow:0 0 8px #f60,0 0 18px #f30;animation:slashfx .34s ease-out forwards}@keyframes slashfx{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-35deg)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.3) rotate(20deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(.7) rotate(60deg)}}
 #pcbuilder{margin:10px 0}#pcbuilder>div{gap:8px}#pcbuilder .fields{grid-template-columns:repeat(3,minmax(0,1fr))}#pcbuilder .fields select{width:100%;margin-top:3px}.buildchecks{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:190px;overflow:auto}.buildcheck{display:flex;gap:6px;align-items:flex-start;padding:5px 6px;background:var(--card);border-radius:7px;font-size:13px}.buildcheck input{flex:none;margin-top:3px}#bpreview{white-space:pre-wrap;max-height:110px;overflow:auto;padding:7px;background:var(--card);border-radius:7px}@media(max-width:520px){#pcbuilder .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.buildchecks{grid-template-columns:1fr}}
-</style>
+.mon-search-row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(145px,.8fr);gap:6px}.mon-ranges{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mon-ranges label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}#monfilterbody{display:flex;flex-direction:column;gap:8px;padding:8px 0}.mon-facets{display:grid;grid-template-columns:1fr 1fr;gap:5px}.mon-facet{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0}.mon-facet>summary{padding:7px;font-size:12px}.mon-options{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto;padding:0 7px 7px}.mon-option{display:flex;gap:6px;align-items:center;font-size:12px}.mon-option input{flex:none}.mon-filter-actions{align-items:flex-start}.mon-filter-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:10px;background:var(--acc);color:#17120d;font-size:11px}.mon-info{display:flex;flex-direction:column;min-width:0}.mon-name{font-weight:600}.mon-meta{font-size:11px;color:var(--mut)}@media(max-width:600px){.mon-search-row{grid-template-columns:1fr}.mon-facets{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <div id="start">
@@ -163,7 +163,18 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <div class="panel" id="p-tok" hidden>
  <div class="row"><button id="addpc" class="pri">+ Герой</button><button id="addmo">+ Монстр</button><button id="addnpc">+ NPC</button></div>
  <details id="best"><summary>📖 Бестіарій (2014 · SRD 5.1)</summary>
-  <div class="row" style="margin-top:8px"><input id="monsearch" type="search" placeholder="Пошук монстра" style="flex:1"><select id="moncr" aria-label="Максимальна небезпека"><option value="">Будь-яка небезпека</option><option value="0.5">до CR 1/2</option><option value="1">до CR 1</option><option value="3">до CR 3</option><option value="5">до CR 5</option><option value="10">до CR 10</option><option value="20">до CR 20</option><option value="30">до CR 30</option></select></div><div class="grid" id="mons" style="grid-template-columns:1fr 1fr;margin-top:8px"></div><div class="lbl" id="moncount"></div>
+  <div class="row mon-search-row"><input id="monsearch" type="search" placeholder="Пошук за назвою, рисою, атакою чи текстом статблока" style="flex:1"><select id="monsort" aria-label="Сортування"><option value="source">Порядок бестіарію</option><option value="nameUp">Назва: А—Я</option><option value="nameDown">Назва: Я—А</option><option value="crUp">Небезпека: зростання</option><option value="crDown">Небезпека: спадання</option><option value="hpUp">ПЗ: зростання</option><option value="hpDown">ПЗ: спадання</option><option value="acDown">КЗ: спадання</option><option value="sizeUp">Розмір: зростання</option></select></div>
+  <details id="monfilters"><summary>⚙ Розширені фільтри <span id="monfilterbadge" class="mon-filter-badge">0</span></summary><div id="monfilterbody">
+   <div class="mon-ranges">
+    <label>CR від<input id="moncrmin" type="text" inputmode="decimal" placeholder="напр. 1/4"></label><label>CR до<input id="moncrmax" type="text" inputmode="decimal" placeholder="напр. 10"></label>
+    <label>ПЗ від<input id="monhpmin" type="number" min="0" placeholder="будь-яке"></label><label>ПЗ до<input id="monhpmax" type="number" min="0" placeholder="будь-яке"></label>
+    <label>КЗ від<input id="monacmin" type="number" min="0" placeholder="будь-яке"></label><label>КЗ до<input id="monacmax" type="number" min="0" placeholder="будь-яке"></label>
+    <label>Швидкість від, фт<input id="monspeedmin" type="number" min="0" step="5" placeholder="будь-яка"></label><label>Швидкість до, фт<input id="monspeedmax" type="number" min="0" step="5" placeholder="будь-яка"></label>
+   </div>
+   <div id="monfacets" class="mon-facets"></div>
+   <div class="row mon-filter-actions"><button id="monclear">Скинути всі фільтри</button><span class="lbl">У межах однієї групи спрацьовує будь-який вибраний пункт; між групами — усі групи одночасно.</span></div>
+  </div></details>
+  <div class="lbl" id="monactive"></div><div class="grid" id="mons" style="grid-template-columns:1fr 1fr;margin-top:8px"></div><div class="lbl" id="moncount"></div>
  <div class="lbl">Назви істот і здібностей, заголовки та поля статблоків перекладено; описи здібностей залишено мовою джерела. Малюнки: game-icons.net (CC BY 3.0). Конверсія таблиць із PDF: команда <a href="https://www.tabyltop.com" target="_blank" rel="noopener">Tabyltop</a>; конверсія поширюється за <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</div>
  <div class="lbl">This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">https://dnd.wizards.com/resources/systems-reference-document</a>. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</div>
   <div class="lbl" style="margin:10px 0 4px">Свій статблок: перший рядок — назва, далі «HP 30» та решта тексту</div>
@@ -1198,12 +1209,27 @@ const ART={"Гоблін": ["M256 33c-8.5 0-21.318 5.745-35.06 16.17s-28.429 25.
 const artCache={};
 Object.assign(ART,{"Кобольд":ART["Гоблін"],"Гігант. щур":ART["Зомбі"],"Культист":ART["Розбійник"],"Охоронець":ART["Розбійник"],"Хобгоблін":ART["Орк"],"Бугбир":ART["Орк"],"Ґнол":ART["Орк"],"Бурий ведмідь":ART["Вовк"],"Вепр":ART["Вовк"],"Гіпогриф":ART["Сововедмідь"],"Троль":ART["Сововедмідь"],"Капітан":ART["Розбійник"],"Берсерк":ART["Орк"],"Аколіт":ART["Розбійник"],"Ветеран":ART["Розбійник"],"Гігант. гриф":ART["Сововедмідь"]});
 function monsterArt(n){
-  if(!ART[n])return null;
   if(!artCache[n]){
+    let h=2166136261;for(const ch of n)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;
+    const hue=h%360,sat=56+(h>>>8)%25,light=27+(h>>>16)%13;
     const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');
-    x.fillStyle=ART[n][1];x.fillRect(0,0,96,96);
-    x.translate(10,10);x.scale(76/512,76/512);x.fillStyle='#fff3d6';x.fill(new Path2D(ART[n][0]));
-    artCache[n]=c.toDataURL('image/jpeg',.85);
+    x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.fillRect(0,0,96,96);
+    const grad=x.createRadialGradient(35,25,5,48,48,68);grad.addColorStop(0,`hsla(${(hue+38)%360} 80% 66% / .72)`);grad.addColorStop(1,`hsla(${hue} 70% 12% / .92)`);x.fillStyle=grad;x.fillRect(0,0,96,96);
+    x.strokeStyle='#fff3d6';x.globalAlpha=.72;x.lineWidth=3;x.beginPath();x.arc(48,48,43,0,Math.PI*2);x.stroke();x.globalAlpha=1;
+    x.save();x.translate(48,39);x.rotate(((h>>>5)%8)*Math.PI/4);x.fillStyle='#fff3d6';x.strokeStyle='#fff3d6';x.lineWidth=4;
+    const shape=(h>>>13)%8;
+    if(shape===0){x.beginPath();x.moveTo(-25,13);x.lineTo(-18,-16);x.lineTo(-4,-2);x.lineTo(0,-24);x.lineTo(5,-2);x.lineTo(20,-17);x.lineTo(26,13);x.closePath();x.fill()}
+    else if(shape===1){x.beginPath();x.moveTo(0,-25);x.lineTo(22,0);x.lineTo(0,25);x.lineTo(-22,0);x.closePath();x.fill();x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.beginPath();x.moveTo(0,-13);x.lineTo(11,0);x.lineTo(0,13);x.lineTo(-11,0);x.closePath();x.fill()}
+    else if(shape===2){x.beginPath();x.arc(0,5,12,0,Math.PI*2);x.fill();for(const [a,b] of [[-13,-10],[-4,-18],[6,-18],[15,-10]]){x.beginPath();x.arc(a,b,5,0,Math.PI*2);x.fill()}}
+    else if(shape===3){for(const side of [-1,1]){x.beginPath();x.moveTo(0,-2);x.quadraticCurveTo(side*29,-30,side*27,15);x.quadraticCurveTo(side*11,8,0,10);x.closePath();x.fill()}}
+    else if(shape===4){x.beginPath();x.moveTo(-27,0);x.quadraticCurveTo(0,-24,27,0);x.quadraticCurveTo(0,24,-27,0);x.fill();x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.beginPath();x.arc(0,0,8,0,Math.PI*2);x.fill()}
+    else if(shape===5){x.beginPath();x.arc(0,0,17,0,Math.PI*2);x.stroke();x.beginPath();x.arc(0,0,7,0,Math.PI*2);x.stroke();for(let i=0;i<8;i++){x.save();x.rotate(i*Math.PI/4);x.fillRect(-3,-25,6,9);x.restore()}}
+    else if(shape===6){x.beginPath();x.moveTo(0,-25);x.lineTo(22,15);x.lineTo(-22,15);x.closePath();x.fill();x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.beginPath();x.moveTo(0,-10);x.lineTo(10,9);x.lineTo(-10,9);x.closePath();x.fill()}
+    else{x.beginPath();x.moveTo(-24,-18);x.lineTo(0,-9);x.lineTo(24,-18);x.lineTo(16,12);x.lineTo(0,24);x.lineTo(-16,12);x.closePath();x.fill();x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.fillRect(-4,-7,8,27)}
+    x.restore();
+    const words=n.trim().split(/[\s,()]+/).filter(Boolean),letters=words.length>1?words.slice(0,3).map(w=>Array.from(w)[0]).join('').toLocaleUpperCase('uk'):Array.from(n).slice(0,2).join('').toLocaleUpperCase('uk');
+    x.fillStyle='#17120d';x.beginPath();x.roundRect(23,66,50,23,7);x.fill();x.strokeStyle='#fff3d6';x.lineWidth=1.5;x.stroke();x.fillStyle='#fff3d6';x.font=`700 ${letters.length>2?15:19}px system-ui`;x.textAlign='center';x.textBaseline='middle';x.fillText(letters,48,77);
+    artCache[n]=c.toDataURL('image/png');
   }
   return artCache[n];
 }
@@ -1217,10 +1243,80 @@ function expireConditions(round){for(const t of Object.values(S.tokens)){if(!Arr
 function addMonster(m){
   const pic=monsterArt(m.n);
   const name=m.n.slice(0,14),n=Object.values(S.tokens).filter(t=>t.kind==='mo'&&t.name.startsWith(name)).length;
-  addToken('mo',{...newToken('mo'),name:n?name+' '+(n+1):name,hp:m.hp,max:m.hp,size:m.size,dark:m.dark,stat:m.text,...(pic?{img:addPic(pic)}:{})});
+  addToken('mo',{...newToken('mo'),name:n?name+' '+(n+1):name,hp:m.hp,max:m.hp,size:m.size,dark:m.dark,stat:m.text,creatureType:m.creatureType,creatureSize:m.sizeKey,alignment:m.alignmentId,creatureTags:m.abilityTags,...(pic?{img:addPic(pic)}:{})});
 }
-function renderBestiary(){const box=$('mons');if(!box)return;box.replaceChildren();const q=$('monsearch').value.trim().toLocaleLowerCase('uk'),max=$('moncr').value===''?Infinity:+$('moncr').value;const found=MONS.filter(m=>(!q||m.n.toLocaleLowerCase('uk').includes(q))&&m.cr<=max);found.forEach(m=>{const b=document.createElement('button');const pic=monsterArt(m.n);if(pic){const im=new Image();im.src=pic;im.alt='';b.append(im)}else{const im=document.createElement('span');im.textContent='👹';im.setAttribute('aria-hidden','true');im.style.cssText='width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--card);font-size:24px';b.append(im)}const t=document.createElement('span');t.textContent=m.n+' · CR '+(m.cr&&m.cr<1?'1/'+1/m.cr:m.cr);b.append(t);b.onclick=()=>addMonster(m);box.appendChild(b)});$('moncount').textContent=found.length+' з '+MONS.length+' монстрів'}
-$('monsearch').oninput=renderBestiary;$('moncr').onchange=renderBestiary;renderBestiary();
+const MONSTER_TYPES=[
+ {id:'aberration',label:'Аберація',re:/абератив|аберац|aberration/i},
+ {id:'beast',label:'Звір',re:/звір|beast/i},
+ {id:'celestial',label:'Небожитель',re:/небожител|celestial/i},
+ {id:'construct',label:'Конструкт',re:/конструкт|construct/i},
+ {id:'dragon',label:'Дракон',re:/дракон|dragon/i},
+ {id:'elemental',label:'Елементаль',re:/елементал|стихійник|elemental/i},
+ {id:'fey',label:'Фей',re:/фей|fey/i},
+ {id:'fiend',label:'Нечисть (ісчаддя)',re:/демон|нечист|fiend/i},
+ {id:'giant',label:'Велетень',re:/велетен|giant/i},
+ {id:'humanoid',label:'Гуманоїд',re:/гуманоїд|humanoid/i},
+ {id:'monstrosity',label:'Чудовисько',re:/чудовиськ|потвор|monstrosity/i},
+ {id:'ooze',label:'Слиз',re:/слиз|ooze/i},
+ {id:'plant',label:'Рослина',re:/рослин|plant/i},
+ {id:'undead',label:'Нежить',re:/нежить|немертв|undead/i}
+];
+const MONSTER_SIZES=[{id:'tiny',label:'Крихітний',re:/^крихітн/i},{id:'small',label:'Малий',re:/^мал/i},{id:'medium',label:'Середній',re:/^середн/i},{id:'large',label:'Великий',re:/^велик(?!ез)/i},{id:'huge',label:'Величезний',re:/^величезн/i},{id:'gargantuan',label:'Гігантський',re:/^гігантськ/i}];
+const MONSTER_ALIGNMENTS=[{id:'lawful_good',label:'Законослухняний добрий',re:/законослухняний добрий|lawful good/i},{id:'neutral_good',label:'Нейтральний добрий',re:/нейтральний добрий|neutral good/i},{id:'chaotic_good',label:'Хаотичний добрий',re:/хаотичний добрий|chaotic good/i},{id:'lawful_neutral',label:'Законослухняний нейтральний',re:/законослухняний нейтральний|lawful neutral/i},{id:'chaotic_neutral',label:'Хаотичний нейтральний',re:/хаотичний нейтральний|chaotic neutral/i},{id:'lawful_evil',label:'Законослухняний злий',re:/законослухняний злий|lawful evil/i},{id:'neutral_evil',label:'Нейтральний злий',re:/нейтральний злий|neutral evil/i},{id:'chaotic_evil',label:'Хаотичний злий',re:/хаотичний злий|chaotic evil/i},{id:'neutral',label:'Нейтральний',re:/(?:^|[· ])нейтральний(?=\s*(?:·|$))/i},{id:'unaligned',label:'Без світогляду',re:/без світогляду|unaligned/i},{id:'any_evil',label:'Будь-який злий світогляд',re:/any evil alignment|будь-який злий світогляд/i},{id:'any',label:'Будь-який світогляд',re:/будь-який світогляд|any alignment/i},{id:'mixed',label:'Змінний світогляд',re:/50%|varies/i},{id:'unknown',label:'Світогляд не визначено',re:/$^/}];
+const MONSTER_ABILITIES=[
+ ['shapechanger','Перевертень / зміна форми',/shapechanger|переверт|перевтіл|змін[а-яіїєґ ]{0,15}форм|change shape/i],
+ ['spellcaster','Чаклунство',/spellcasting|чаклуван|заклинан|заклят/i],['legendary','Легендарні дії',/ЛЕГЕНДАРНІ ДІЇ|legendary action/i],
+ ['lair','Дії в лігві',/lair action|дії в лігві|дії лігва/i],['regeneration','Регенерація',/регенерац|regeneration/i],
+ ['magic_resistance','Опір магії',/magic resistance|магічн.{0,30}(?:стійк|опір)/i],['pack_tactics','Тактика зграї',/тактика зграї|pack tactics/i],
+ ['invisibility','Невидимість',/невидим|invisibility/i],['telepathy','Телепатія',/телепат|telepathy/i],['multiattack','Мультиатака',/мультиатака|multiattack/i],
+ ['breath','Подих / конусна атака',/подих|breath weapon|breath/i],['poison','Отрута',/отрут|poison/i],['charm','Причарування',/причаров|зачаров|charm/i],
+ ['fear','Залякування / страх',/заляк|переляк|frighten|fear/i],['web','Павутина',/павутин|web/i],['swallow','Проковтування',/проковт|swallow/i],
+ ['shape_magic','Зміна форми магією',/change shape|зміна форми/i],['teleport','Телепортація',/телепорт|teleport/i],['healing','Зцілення',/зцілен|healing touch|regain \d+ hit points/i]
+];
+const MONSTER_MOVES=[['fly','Політ',/політ|\bfly\b|\bflight\b/i],['swim','Плавання',/плаван|\bswim\b/i],['climb','Лазіння',/лазін|\bclimb\b/i],['burrow','Риття',/ритт|\bburrow\b/i],['hover','Зависання',/ширян|\bhover\b/i],['aquatic','Водне середовище',/під водою|підвод|underwater|water breathing/i]];
+const MONSTER_SENSES=[['darkvision','Темний зір',/темнозір|darkvision/i],['blindsight','Сліпобачення',/сліпобач|blindsight/i],['truesight','Істинний зір',/істинн.{0,10}зір|truesight/i],['tremorsense','Вібраційне чуття',/вібрац.{0,15}чут|tremorsense/i]];
+const MONSTER_ATTACKS=[['melee','Ближня атака',/ближня атака|melee weapon attack/i],['ranged','Дальня атака',/дальня атака|ranged weapon attack/i],['save','Атака з рятівним кидком',/ряткидок|рятівний кидок|saving throw/i]];
+const MONSTER_DAMAGE=[['acid','Кислота',/кислот|\bacid\b/i],['bludgeoning','Дробильна шкода',/дробиль|bludgeoning/i],['cold','Холод',/холод|\bcold\b/i],['fire','Вогонь',/вогнян|вогнем|\bfire\b/i],['force','Силова шкода',/силов.{0,12}шкод|\bforce damage/i],['lightning','Блискавка',/блискав|lightning/i],['necrotic','Некротична шкода',/некрот|necrotic/i],['piercing','Колота шкода',/колот|piercing/i],['poison','Отруйна шкода',/отруйн|poison damage/i],['psychic','Психічна шкода',/психіч|psychic/i],['radiant','Промениста шкода',/променист|radiant/i],['slashing','Рубальна шкода',/рубаль|slashing/i],['thunder','Громова шкода',/громов|thunder/i]];
+const MONSTER_DEFENSES=[['resistance','Опір шкоді',/опір шкоді|damage resistances/i],['immunity','Імунітет до шкоди',/імунітет до шкоди|damage immunities/i],['vulnerability','Вразливість до шкоди',/вразливість до шкоди|damage vulnerabilities/i],['condition_immunity','Імунітет до станів',/імунітет до станів|condition immunities/i],['nonmagical_resistance','Стійкість до немагічної зброї',/немагічн.{0,40}(?:опір|стійк|resist)/i]];
+function makeMonsterMeta(m,index){
+ const text=String(m.text||''),head=text.split('\n')[0]||'',parts=head.split('·').map(x=>x.trim()),sizePart=parts[1]||'',size=MONSTER_SIZES.find(x=>x.re.test(sizePart)),typeText=sizePart.replace(size?size.re:/^$/,'').trim(),type=MONSTER_TYPES.find(x=>x.re.test(typeText))||{id:'unknown',label:'Невизначений тип'};
+ const align=MONSTER_ALIGNMENTS.find(x=>x.id!=='unknown'&&x.re.test(head))||{id:'unknown',label:'Світогляд не визначено'},low=text.toLowerCase();
+ m.creatureType=type.id;m.creatureTypeLabel=type.label;m.creatureSubtype=(typeText.match(/\(([^)]+)\)/)||[])[1]||'';m.sizeKey=size?size.id:'unknown';m.sizeLabel=size?size.label:'Розмір не визначено';m.alignmentId=align.id;m.alignmentLabel=align.label;m.ac=+( /(?:КЗ|AC)\s*(\d+)/i.exec(text)||[])[1]||0;m.speed=+( /Швидкість:?\s*(\d+)/i.exec(text)||[])[1]||0;m.sourceOrder=index;
+ const attackPart=(text.match(/(?:^|\n)(?:АТАКИ|ДІЇ|ACTIONS|REACTIONS|ЛЕГЕНДАРНІ ДІЇ)\n([\s\S]*)/i)||[])[1]||'';m.abilityTags=MONSTER_ABILITIES.filter(x=>x[2].test(text)).map(x=>x[0]);m.movementTags=MONSTER_MOVES.filter(x=>x[2].test(text)).map(x=>x[0]);m.senseTags=MONSTER_SENSES.filter(x=>x[1].test(text)).map(x=>x[0]);m.attackTags=MONSTER_ATTACKS.filter(x=>x[1].test(attackPart)).map(x=>x[0]);m.damageTags=MONSTER_DAMAGE.filter(x=>x[1].test(attackPart)).map(x=>x[0]);m.defenseTags=MONSTER_DEFENSES.filter(x=>x[1].test(text)).map(x=>x[0]);
+ return m;
+}
+const MONSTER_DATA=MONS.map(makeMonsterMeta);
+const monSelected={types:new Set(),sizes:new Set(),subtypes:new Set(),alignments:new Set(),abilities:new Set(),movement:new Set(),senses:new Set(),attacks:new Set(),damage:new Set(),defenses:new Set()};
+const MONSTER_FACETS=[
+ {key:'types',title:'Тип істоти · D&D 2014',options:MONSTER_TYPES.map(x=>[x.id,x.label]),values:m=>[m.creatureType],open:true},
+ {key:'sizes',title:'Розмір',options:MONSTER_SIZES.map(x=>[x.id,x.label]),values:m=>[m.sizeKey],open:true},
+ {key:'subtypes',title:'Підтип істоти',options:[...new Set(MONSTER_DATA.map(m=>m.creatureSubtype).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'uk')).map(x=>[x,x]),values:m=>m.creatureSubtype?[m.creatureSubtype]:[]},
+ {key:'alignments',title:'Світогляд',options:MONSTER_ALIGNMENTS.map(x=>[x.id,x.label]),values:m=>[m.alignmentId]},
+ {key:'abilities',title:'Здібності та риси',options:MONSTER_ABILITIES.map(x=>[x[0],x[1]]),values:m=>m.abilityTags},
+ {key:'movement',title:'Переміщення',options:MONSTER_MOVES.map(x=>[x[0],x[1]]),values:m=>m.movementTags},
+ {key:'senses',title:'Чуття',options:MONSTER_SENSES.map(x=>[x[0],x[1]]),values:m=>m.senseTags},
+ {key:'attacks',title:'Тип атаки',options:MONSTER_ATTACKS.map(x=>[x[0],x[1]]),values:m=>m.attackTags},
+ {key:'damage',title:'Шкода в атаках',options:MONSTER_DAMAGE.map(x=>[x[0],x[1]]),values:m=>m.damageTags},
+ {key:'defenses',title:'Захист',options:MONSTER_DEFENSES.map(x=>[x[0],x[1]]),values:m=>m.defenseTags}
+];
+function buildMonsterFacets(){const root=$('monfacets');root.replaceChildren();for(const f of MONSTER_FACETS){const d=document.createElement('details');d.className='mon-facet';d.open=!!f.open;const s=document.createElement('summary');s.textContent=f.title;const num=document.createElement('span');num.dataset.facetCount=f.key;s.append(' ',num);d.appendChild(s);const opts=document.createElement('div');opts.className='mon-options';for(const [id,label] of f.options){const count=MONSTER_DATA.filter(m=>f.values(m).includes(id)).length;if(!count)continue;const l=document.createElement('label');l.className='mon-option';const i=document.createElement('input');i.type='checkbox';i.dataset.facet=f.key;i.value=id;i.setAttribute('aria-label',label);const t=document.createElement('span');t.textContent=label+' ('+count+')';l.append(i,t);opts.appendChild(l)}d.appendChild(opts);root.appendChild(d)}updateMonsterFilterBadge()}
+function parseMonsterNumber(v){const s=String(v||'').trim().replace(',','.');if(!s)return null;const f=/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(s);if(f)return +f[1]/+f[2];const n=Number(s);return Number.isFinite(n)?n:null}
+function monsterRangeOK(v,lo,hi){const a=parseMonsterNumber($(lo).value),b=parseMonsterNumber($(hi).value);return(a==null||v>=a)&&(b==null||v<=b)}
+function monsterFacetOK(m,f){const set=monSelected[f.key];return !set.size||[...set].some(x=>f.values(m).includes(x))}
+function monsterActiveCount(){let n=0;for(const set of Object.values(monSelected))n+=set.size;for(const id of ['monsearch','moncrmin','moncrmax','monhpmin','monhpmax','monacmin','monacmax','monspeedmin','monspeedmax'])if($(id).value.trim())n++;return n}
+function updateMonsterFilterBadge(){const n=monsterActiveCount();$('monfilterbadge').textContent=String(n);MONSTER_FACETS.forEach(f=>{const el=document.querySelector('[data-facet-count="'+f.key+'"]');if(el)el.textContent=monSelected[f.key].size?'· '+monSelected[f.key].size:''});$('monactive').textContent=n?'Активних умов: '+n+' · тип, розмір, світогляд і фільтри в різних групах поєднуються одночасно.':''}
+function renderBestiary(){
+ const q=$('monsearch').value.trim().toLocaleLowerCase('uk'),sort=$('monsort').value;
+ let found=MONSTER_DATA.filter(m=>{if(q&&!((m.n+' '+m.text+' '+m.creatureTypeLabel+' '+m.sizeLabel+' '+m.alignmentLabel).toLocaleLowerCase('uk').includes(q)))return false;if(!monsterRangeOK(m.cr,'moncrmin','moncrmax')||!monsterRangeOK(m.hp,'monhpmin','monhpmax')||!monsterRangeOK(m.ac,'monacmin','monacmax')||!monsterRangeOK(m.speed,'monspeedmin','monspeedmax'))return false;return MONSTER_FACETS.every(f=>monsterFacetOK(m,f))});
+ const cmp={nameUp:(a,b)=>a.n.localeCompare(b.n,'uk'),nameDown:(a,b)=>b.n.localeCompare(a.n,'uk'),crUp:(a,b)=>a.cr-b.cr||a.n.localeCompare(b.n,'uk'),crDown:(a,b)=>b.cr-a.cr||a.n.localeCompare(b.n,'uk'),hpUp:(a,b)=>a.hp-b.hp||a.n.localeCompare(b.n,'uk'),hpDown:(a,b)=>b.hp-a.hp||a.n.localeCompare(b.n,'uk'),acDown:(a,b)=>b.ac-a.ac||a.n.localeCompare(b.n,'uk'),sizeUp:(a,b)=>MONSTER_SIZES.findIndex(x=>x.id===a.sizeKey)-MONSTER_SIZES.findIndex(x=>x.id===b.sizeKey)||a.n.localeCompare(b.n,'uk')};if(cmp[sort])found.sort(cmp[sort]);else found.sort((a,b)=>a.sourceOrder-b.sourceOrder);
+ const box=$('mons');box.replaceChildren();found.forEach(m=>{const b=document.createElement('button');b.title=m.n+' · '+m.creatureTypeLabel+' · '+m.sizeLabel+' · '+m.alignmentLabel;const im=new Image();im.src=monsterArt(m.n)||'';im.alt='';b.append(im);const info=document.createElement('span');info.className='mon-info';const name=document.createElement('span');name.className='mon-name';name.textContent=m.n+' · CR '+(m.cr&&m.cr<1?'1/'+Math.round(1/m.cr):m.cr);const meta=document.createElement('span');meta.className='mon-meta';meta.textContent=m.creatureTypeLabel+' · '+m.sizeLabel;info.append(name,meta);b.append(info);b.onclick=()=>addMonster(m);box.appendChild(b)});
+ $('moncount').textContent=found.length+' із '+MONSTER_DATA.length+' істот';updateMonsterFilterBadge();
+}
+$('monsearch').oninput=renderBestiary;$('monsort').onchange=renderBestiary;
+['moncrmin','moncrmax','monhpmin','monhpmax','monacmin','monacmax','monspeedmin','monspeedmax'].forEach(id=>$(id).oninput=renderBestiary);
+$('monfacets').onchange=e=>{const i=e.target;if(!i.matches('input[data-facet]'))return;const set=monSelected[i.dataset.facet];i.checked?set.add(i.value):set.delete(i.value);renderBestiary()};
+$('monclear').onclick=()=>{Object.values(monSelected).forEach(x=>x.clear());['monsearch','moncrmin','moncrmax','monhpmin','monhpmax','monacmin','monacmax','monspeedmin','monspeedmax'].forEach(id=>$(id).value='');$('monsort').value='source';$$('#monfacets input[data-facet]').forEach(i=>i.checked=false);renderBestiary()};
+buildMonsterFacets();renderBestiary();
 $('ownadd').onclick=()=>{
   const text=$('own').value.trim();if(!text){toast('Вставте статблок');return}
   const hp=/(?:HP|Hit Points|ХП|Хіти)\s*:?\s*(\d+)/i.exec(text);
