@@ -1228,7 +1228,7 @@ function monsterArt(n){
     else{x.beginPath();x.moveTo(-24,-18);x.lineTo(0,-9);x.lineTo(24,-18);x.lineTo(16,12);x.lineTo(0,24);x.lineTo(-16,12);x.closePath();x.fill();x.fillStyle=`hsl(${hue} ${sat}% ${light}%)`;x.fillRect(-4,-7,8,27)}
     x.restore();
     const words=n.trim().split(/[\s,()]+/).filter(Boolean),letters=words.length>1?words.slice(0,3).map(w=>Array.from(w)[0]).join('').toLocaleUpperCase('uk'):Array.from(n).slice(0,2).join('').toLocaleUpperCase('uk');
-    x.fillStyle='#17120d';x.beginPath();x.roundRect(23,66,50,23,7);x.fill();x.strokeStyle='#fff3d6';x.lineWidth=1.5;x.stroke();x.fillStyle='#fff3d6';x.font=`700 ${letters.length>2?15:19}px system-ui`;x.textAlign='center';x.textBaseline='middle';x.fillText(letters,48,77);
+    x.fillStyle='#17120d';if(typeof x.roundRect==='function'){x.beginPath();x.roundRect(23,66,50,23,7);x.fill();x.strokeStyle='#fff3d6';x.lineWidth=1.5;x.stroke()}else{x.fillRect(23,66,50,23);x.strokeStyle='#fff3d6';x.lineWidth=1.5;x.strokeRect(23,66,50,23)}x.fillStyle='#fff3d6';x.font=`700 ${letters.length>2?15:19}px system-ui`;x.textAlign='center';x.textBaseline='middle';x.fillText(letters,48,77);
     artCache[n]=c.toDataURL('image/png');
   }
   return artCache[n];
@@ -1316,7 +1316,7 @@ $('monsearch').oninput=renderBestiary;$('monsort').onchange=renderBestiary;
 ['moncrmin','moncrmax','monhpmin','monhpmax','monacmin','monacmax','monspeedmin','monspeedmax'].forEach(id=>$(id).oninput=renderBestiary);
 $('monfacets').onchange=e=>{const i=e.target;if(!i.matches('input[data-facet]'))return;const set=monSelected[i.dataset.facet];i.checked?set.add(i.value):set.delete(i.value);renderBestiary()};
 $('monclear').onclick=()=>{Object.values(monSelected).forEach(x=>x.clear());['monsearch','moncrmin','moncrmax','monhpmin','monhpmax','monacmin','monacmax','monspeedmin','monspeedmax'].forEach(id=>$(id).value='');$('monsort').value='source';$$('#monfacets input[data-facet]').forEach(i=>i.checked=false);renderBestiary()};
-buildMonsterFacets();renderBestiary();
+try{buildMonsterFacets();renderBestiary()}catch(e){console.error("Бестіарій не вдалося промалювати",e)}
 $('ownadd').onclick=()=>{
   const text=$('own').value.trim();if(!text){toast('Вставте статблок');return}
   const hp=/(?:HP|Hit Points|ХП|Хіти)\s*:?\s*(\d+)/i.exec(text);
