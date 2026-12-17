@@ -150,7 +150,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <div class="panel" id="p-tok" hidden>
  <div class="row"><button id="addpc" class="pri">+ Герой</button><button id="addmo">+ Монстр</button><button id="addnpc">+ NPC</button></div>
  <details id="best"><summary>📖 Бестіарій (2014 · SRD 5.1)</summary>
-  <div class="grid" id="mons" style="grid-template-columns:1fr 1fr;margin-top:8px"></div>
+  <div class="row" style="margin-top:8px"><input id="monsearch" type="search" placeholder="Пошук монстра" style="flex:1"><select id="moncr" aria-label="Максимальна небезпека"><option value="">Будь-яка небезпека</option><option value="0.5">до CR 1/2</option><option value="1">до CR 1</option><option value="3">до CR 3</option><option value="5">до CR 5</option><option value="10">до CR 10</option></select></div><div class="grid" id="mons" style="grid-template-columns:1fr 1fr;margin-top:8px"></div><div class="lbl" id="moncount"></div>
  <div class="lbl">Малюнки: game-icons.net (Lorc, Delapouite та інші), ліцензія CC BY 3.0</div>
  <div class="lbl">This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">https://dnd.wizards.com/resources/systems-reference-document</a>. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</div>
   <div class="lbl" style="margin:10px 0 4px">Свій статблок: перший рядок — назва, далі «HP 30» та решта тексту</div>
@@ -169,6 +169,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
   <label class="chk"><input type="checkbox" id="t-hidden">Прихована від гравців</label>
   <div class="lbl">Власник</div><div class="row"><select id="t-owner"></select></div>
   <div id="t-stat" style="white-space:pre-wrap;font-size:13px;background:var(--card);border-radius:8px;padding:8px" hidden></div>
+  <div class="lbl">Стани та ефекти</div><div id="t-conditions" class="row"></div><div class="row"><select id="t-condition" style="flex:1"></select><label class="lbl">Раунди <input id="t-condrounds" type="number" min="0" max="99" value="1" style="width:65px"></label><button id="t-condadd">Додати стан</button></div><div class="lbl">0 раундів — безстроково; відлік закінчується на початку відповідного раунду.</div>
   <div class="row"><button id="dup">Копія</button><button id="del">Видалити</button></div>
  </div>
 </div>
@@ -301,13 +302,13 @@ function viewFor(p){
     let here=false;for(let a=0;a<t.size;a++)for(let b=0;b<t.size;b++)if(now(t.x+a,t.y+b))here=true;
     const own=p&&t.owner===p;
     if((t.hidden&&!own)||!(here||t.kind==='pc'&&!S.opt.own||own))continue;
-    tokens[id]={name:t.name,kind:t.kind,color:t.color,img:t.img,x:t.x,y:t.y,size:t.size,owner:t.owner};
+    tokens[id]={name:t.name,kind:t.kind,color:t.color,img:t.img,x:t.x,y:t.y,size:t.size,owner:t.owner,conditions:t.conditions||[]};
     if(t.kind==='pc'){tokens[id].hp=t.hp;tokens[id].max=t.max}
     if(own&&t.stat)tokens[id].stat=t.stat;
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
   const il=iniList(),init=il&&il.filter(r=>tokens[r.id]);
-  return{t:'view',init,turn:turnInfo(),combatLog:(S.combatLog||[]).slice(-40),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
+  return{t:'view',init,turn:turnInfo(),round:S.init&&S.init.round||1,combatLog:(S.combatLog||[]).slice(-40),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
     labels:S.labels.filter(l=>!l.secret&&seen(l.x,l.y)),mine:Object.keys(S.tokens).filter(id=>p&&S.tokens[id].owner===p)};
 }
 // walking distance without crossing walls, closed doors or solid props
@@ -595,7 +596,7 @@ function rollInit(id){
 }
 function iniList(){
   const I=S.init;if(!I)return null;
-  return I.ids.filter(id=>S.tokens[id]).map(id=>({id,name:S.tokens[id].name,owner:S.tokens[id].owner,...I.rolls[id]}))
+  return I.ids.filter(id=>S.tokens[id]).map(id=>({id,name:S.tokens[id].name,owner:S.tokens[id].owner,conditions:S.tokens[id].conditions||[],...I.rolls[id]}))
     .sort((a,b)=>(b.total??-99)-(a.total??-99)||(b.mod||0)-(a.mod||0));
 }
 // ---------- ходи і рух (1 клітинка = 5 фт) ----------
@@ -616,7 +617,7 @@ function remStep(){ // запамʼятати стан перед дією
 function doDash(){const n=turnInfo();if(!n||n.dash)return;remStep();S.init.turn=n.id;S.init.dash=true;commit()}
 function nextTurn(){
   const n=turnInfo();if(!n)return;const l=iniList(),I=S.init;remStep();
-  I.turn=l[(l.findIndex(r=>r.id===n.id)+1)%l.length].id;I.used=0;I.dash=false;I.spent=I.spent||{};I.spent[I.turn]={action:true,bonus:true,reaction:true};commit();
+  const oldIndex=l.findIndex(r=>r.id===n.id),nextIndex=(oldIndex+1)%l.length;I.turn=l[nextIndex].id;I.used=0;I.dash=false;I.spent=I.spent||{};I.spent[I.turn]={action:true,bonus:true,reaction:true};I.round=I.round||1;if(nextIndex===0){I.round++;expireConditions(I.round)}commit();
 }
 function backStep(){
   const I=S.init,p=I&&I.hist&&I.hist.pop();if(!p)return;
@@ -646,7 +647,7 @@ function playerIni(box,el,btn){
     }
     if(!rollSeen.has(r.id)){rollSeen.add(r.id);bigRoll(r.total)}
     const tn=view.turn,own=tn&&tn.id===r.id,c=el('div','',box,'card');
-    el('b',(own?tn.left:speedOf(view.tokens[r.id]||{}))+' фт',c);
+    el('b','Раунд '+(view.round||1)+' · '+(own?tn.left:speedOf(view.tokens[r.id]||{}))+' фт',c);el('div',(r.conditions||[]).map(q=>q.name).join(', ')+(own?' · Реакція '+(tn.reaction?'доступна':'використана'):'')||'Станів немає',c,'lbl');
     if(own){
       const act=a=>send('/up',{t:a,pid,id:r.id});
       btn('⚡ Ривок',c,()=>act('dash')).disabled=tn.dash;
@@ -704,7 +705,7 @@ function iniUI(){
     });
     btn('Почати',c,()=>{
       const ids=[...iniPick].filter(id=>S.tokens[id]);if(!ids.length){toast('Оберіть хоча б одну фішку');return}
-      S.init={ids,rolls:{},spent:{}};iniPick=null;
+      S.init={ids,rolls:{},spent:{},round:1};iniPick=null;
       ids.forEach(id=>{if(!S.tokens[id].owner)rollInit(id)}); // фішки без гравця кидають самі
       commit();
     },'pri');
@@ -717,10 +718,11 @@ function iniUI(){
     });
     return;
   }
-  const c=el('div','',box,'card');el('b','Ініціатива',c);
+  const c=el('div','',box,'card');el('b','Раунд '+(isDM?(S.init.round||1):(view.round||1))+' · Ініціатива',c);
   const tn=isDM?turnInfo():view.turn;
   list.forEach((r,n)=>{
-    const line=el('div',(tn&&tn.id===r.id?'▶ ':'')+(r.total==null?r.name+': ще не кинув':(n+1)+'. '+r.name+': '+r.total+' (к20 '+r.d+' '+(r.mod<0?'−':'+')+' '+Math.abs(r.mod)+')'),c);
+    const cond=(r.conditions||[]).map(q=>q.name).join(', ');const resource=isDM?(S.init.spent&&S.init.spent[r.id]&&S.init.spent[r.id].reaction===false?'реакція витрачена':'реакція відновлена на початку ходу'):(r.id===tn?.id?(tn.reaction?'реакція доступна':'реакцію використано'):'');
+    const line=el('div',(tn&&tn.id===r.id?'▶ ':'')+(r.total==null?r.name+': ще не кинув':(n+1)+'. '+r.name+': '+r.total+' (к20 '+r.d+' '+(r.mod<0?'−':'+')+' '+Math.abs(r.mod)+')')+(cond?' · '+cond:'')+(resource?' · '+resource:''),c);
     if(tn&&tn.id===r.id)line.style.fontWeight='700';
     if(r.total==null&&!isDM&&view.mine.includes(r.id)){
       const b=btn('🎲 Кинути к20',c,()=>{b.disabled=true;b.textContent='Кидаємо…';send('/up',{t:'init',pid,id:r.id});setTimeout(()=>{b.disabled=false;b.textContent='🎲 Кинути к20'},4000)},'pri');
@@ -1136,13 +1138,18 @@ function monsterArt(n){
 }
 const EN=['Goblin','Skeleton','Zombie','Orc','Wolf','Bandit','Giant Spider','Ogre','Owlbear','Young Red Dragon'];
 const ukStat=s=>{const i=EN.findIndex(n=>s.startsWith(n+' · '));return i<0?s:MONS[i].text};
+const CONDITIONS=['Захоплений','Заляканий','Зачарований','Збитий з ніг','Знерухомлений','Отруєний','Оглушений','Осліплений','Паралізований','Приголомшений','Схоплений','Невидимий','Виснаження','Концентрація','Інший ефект'];
+const condSelect=$('t-condition');CONDITIONS.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;condSelect.appendChild(o)});
+function renderConditions(){const box=$('t-conditions');if(!box)return;box.replaceChildren();const t=S.tokens[sel],list=t&&t.conditions||[];if(!list.length){const e=document.createElement('span');e.className='lbl';e.textContent='Станів немає';box.appendChild(e);return}list.forEach((q,i)=>{const b=document.createElement('button');b.textContent=q.name+(q.until?' · до раунду '+q.until:' · безстроково')+' ×';b.title='Натисніть, щоб зняти стан';b.onclick=()=>{const token=S.tokens[sel];if(token){token.conditions.splice(i,1);commit()}};box.appendChild(b)})}
+$('t-condadd').onclick=()=>{const t=S.tokens[sel];if(!t)return;t.conditions=t.conditions||[];const name=condSelect.value,duration=clamp(Math.round(+$('t-condrounds').value||0),0,99);t.conditions=t.conditions.filter(q=>q.name!==name);t.conditions.push({name,until:duration?(S.init&&S.init.round||1)+duration:null});commit()};
+function expireConditions(round){for(const t of Object.values(S.tokens)){if(!Array.isArray(t.conditions))continue;const expired=t.conditions.filter(q=>q.until&&q.until<=round);if(expired.length){t.conditions=t.conditions.filter(q=>!q.until||q.until>round);S.combatLog=S.combatLog||[];expired.forEach(q=>S.combatLog.push({at:Date.now(),text:t.name+': сплив стан «'+q.name+'»'}))}}if(S.combatLog)S.combatLog=S.combatLog.slice(-40)}
 function addMonster(m){
   const pic=monsterArt(m.n);
   const name=m.n.slice(0,11),n=Object.values(S.tokens).filter(t=>t.kind==='mo'&&t.name.startsWith(name)).length;
   addToken('mo',{...newToken('mo'),name:n?name+' '+(n+1):name,hp:m.hp,max:m.hp,size:m.size,dark:m.dark,stat:m.text,...(pic?{img:addPic(pic)}:{})});
 }
-MONS.forEach(m=>{const b=document.createElement('button');const im=new Image();im.src=monsterArt(m.n)||'';im.alt='';
-  const t=document.createElement('span');t.textContent=m.n+' · CR '+(m.cr&&m.cr<1?'1/'+1/m.cr:m.cr);b.append(im,t);b.onclick=()=>addMonster(m);$('mons').appendChild(b)});
+function renderBestiary(){const box=$('mons');if(!box)return;box.replaceChildren();const q=$('monsearch').value.trim().toLocaleLowerCase('uk'),max=$('moncr').value===''?Infinity:+$('moncr').value;const found=MONS.filter(m=>(!q||m.n.toLocaleLowerCase('uk').includes(q))&&m.cr<=max);found.forEach(m=>{const b=document.createElement('button');const im=new Image();im.src=monsterArt(m.n)||'';im.alt='';const t=document.createElement('span');t.textContent=m.n+' · CR '+(m.cr&&m.cr<1?'1/'+1/m.cr:m.cr);b.append(im,t);b.onclick=()=>addMonster(m);box.appendChild(b)});$('moncount').textContent=found.length+' з '+MONS.length+' монстрів'}
+$('monsearch').oninput=renderBestiary;$('moncr').onchange=renderBestiary;renderBestiary();
 $('ownadd').onclick=()=>{
   const text=$('own').value.trim();if(!text){toast('Вставте статблок');return}
   const hp=/(?:HP|Hit Points|ХП|Хіти)\s*:?\s*(\d+)/i.exec(text);
@@ -1413,7 +1420,7 @@ function ui(){
   });
   const t=S.tokens[sel];$('tform').hidden=!t;
   if(t){TF.forEach(k=>{if(document.activeElement!==$('t-'+k))$('t-'+k).value=t[k]});$('t-hidden').checked=t.hidden;$('t-nopic').hidden=!t.img}
-  $('t-stat').hidden=!(t&&t.stat);$('t-stat').textContent=ukStat(t&&t.stat||'');
+  $('t-stat').hidden=!(t&&t.stat);$('t-stat').textContent=ukStat(t&&t.stat||'');renderConditions();
   ['dark','own','memory','doors'].forEach(k=>$('f-'+k).checked=S.opt[k]);
   if(document.activeElement!==$('mw'))$('mw').value=S.w;if(document.activeElement!==$('mh'))$('mh').value=S.h;
   $('bgopt').hidden=!S.bg;$('bgnone').hidden=!!S.bg;$('bgadd').textContent=S.bg?'Замінити скан':'Завантажити скан';
