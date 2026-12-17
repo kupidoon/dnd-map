@@ -214,7 +214,7 @@ const DOORS={d:'Зачинені',o:'Відчинені',l:'Замкнені',s:
 const OBJS={torch:['🔥','Смолоскип'],column:['⚫','Колона'],chest:['🧰','Скриня'],table:['🪵','Стіл'],bed:['🛏','Ліжко'],barrel:['🛢','Бочка'],stairs:['🪜','Сходи'],trap:['⚠️','Пастка'],altar:['🕯','Вівтар'],statue:['🗿','Статуя'],start:['🚩','Старт героїв'],skull:['💀','Кістки'],rock:['🪨','Каміння']};
 const SOLID={column:1,statue:1};
 const blankMap=(w,h)=>({w,h,cells:'.'.repeat(w*h),edges:{},objs:{},labels:[]});
-const freshState=()=>({v:2,...blankMap(40,30),tokens:{},players:{},images:{},explored:{},opt:{dark:false,own:false,memory:true,doors:true},bg:null});
+const freshState=()=>({v:2,rev:0,...blankMap(40,30),tokens:{},players:{},images:{},explored:{},opt:{dark:false,own:false,memory:true,doors:true},bg:null});
 let S=freshState();
 let isDM=false,tool='move',sel=null,peek='',paused=false,code='',pid;
 let floorKind='s',doorKind='d',objKind='torch';
@@ -308,7 +308,7 @@ function viewFor(p){
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
   const il=iniList(),init=il&&il.filter(r=>tokens[r.id]);
-  return{t:'view',init,turn:turnInfo(),round:S.init&&S.init.round||1,combatLog:(S.combatLog||[]).slice(-40),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
+  return{t:'view',rev:S.rev||0,init,turn:turnInfo(),round:S.init&&S.init.round||1,combatLog:(S.combatLog||[]).slice(-40),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
     labels:S.labels.filter(l=>!l.secret&&seen(l.x,l.y)),mine:Object.keys(S.tokens).filter(id=>p&&S.tokens[id].owner===p)};
 }
 // walking distance without crossing walls, closed doors or solid props
@@ -332,7 +332,7 @@ const snap=()=>JSON.stringify(HIST.map(k=>S[k]));
 let undoS=[],redoS=[],last='';
 function save(){ls.set('dg2',JSON.stringify(S))}
 function commit(keepHistory=true){
-  remember();
+  S.rev=(S.rev||0)+1;remember();
   const now=snap();
   if(keepHistory&&last&&now!==last){undoS.push(last);if(undoS.length>60)undoS.shift();redoS=[]}
   last=now;save();publish();ui();draw();
@@ -340,7 +340,7 @@ function commit(keepHistory=true){
 function travel(from,to){
   if(!from.length)return;
   to.push(snap());const a=JSON.parse(from.pop());HIST.forEach((k,i)=>S[k]=a[i]);
-  last=snap();save();publish();ui();draw();
+  S.rev=(S.rev||0)+1;last=snap();save();publish();ui();draw();
 }
 function loadState(d){
   if(d&&d.v===2&&d.cells&&d.cells.length===d.w*d.h){S={...freshState(),...d};S.opt={...freshState().opt,...d.opt};return true}
@@ -818,19 +818,20 @@ function onPlayer(m){
     t.img=addPic(m.data);if(S.players[m.pid].hero)S.players[m.pid].hero.pic=t.img;commit();
   }
   if(m.t==='mv'){
-    const t=S.tokens[m.id],to={x:Math.round(m.x),y:Math.round(m.y)};
-    if(!t||t.owner!==m.pid||!floor(S,to.x,to.y))return;
+    const t=S.tokens[m.id],to={x:Math.round(m.x),y:Math.round(m.y)},seq=Number.isSafeInteger(m.seq)?m.seq:0;
+    const ack=(ok,text='')=>send('/dn/'+m.pid,{t:'mva',id:m.id,seq,ok,x:t&&t.x,y:t&&t.y,rev:S.rev||0,text});
+    if(!t||t.owner!==m.pid){ack(false,'Фішку не знайдено');return}if(!floor(S,to.x,to.y)){ack(false,'Недоступна клітинка');return}
     const way=path(S,t,to);
-    if(!way){send('/dn/'+m.pid,{t:'msg',text:'Туди не пройти'});return}
-    if(way.length<2)return;
+    if(!way){send('/dn/'+m.pid,{t:'msg',text:'Туди не пройти'});ack(false,'Туди не пройти');return}
+    if(way.length<2){ack(true);return}
     if(S.init&&S.init.ids.includes(m.id)){
       const n=turnInfo(),cost=5*(way.length-1),no=text=>send('/dn/'+m.pid,{t:'msg',text});
-      if(!n||n.id!==m.id){no('Зараз не ваш хід');return}
-      if(cost>n.left){no('Замало руху: треба '+cost+' фт, є '+n.left);return}
+      if(!n||n.id!==m.id){no('Зараз не ваш хід');ack(false,'Зараз не ваш хід');return}
+      if(cost>n.left){const msg='Замало руху: треба '+cost+' фт, є '+n.left;no(msg);ack(false,msg);return}
       remStep();S.init.turn=m.id;S.init.used=n.used+cost;
     }
     way.slice(1,-1).forEach(c=>{t.x=c.x;t.y=c.y;remember()}); // reveal along the way
-    t.x=to.x;t.y=to.y;commit();
+    t.x=to.x;t.y=to.y;commit();ack(true);
   }
   if(m.t==='door'&&S.opt.doors){
     const k=String(m.k),e=S.edges[k],mt=/^([vh]):(\d+),(\d+)$/.exec(k);
@@ -881,7 +882,8 @@ function startPlayer(cd,name,hero){
         if(!m||mq!==c)return;
         found=true;clearTimeout(timer);net('Підключено до гри '+code);
         if(m.t==='img'&&okImg(m.data)){got[m.id]=m.data;redraw()}
-        if(m.t==='view'){delivered=true;view=m;refreshCombatLog();if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet();iniUI()}
+        if(m.t==='view'){if(view&&Number(m.rev||0)<Number(view.rev||0))return;delivered=true;view=m;for(const [id,p] of Object.entries(pendingMoves)){const q=view.tokens[id];if(q){q.x=p.x;q.y=p.y}}refreshCombatLog();if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet();iniUI()}
+        if(m.t==='mva'){const p=pendingMoves[m.id];if(p&&m.seq>=p.seq){delete pendingMoves[m.id];const q=view&&view.tokens[m.id];if(q&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&Number(m.rev||0)>=Number(view.rev||0)){q.x=m.x;q.y=m.y;view.rev=m.rev}draw();if(m.text)toast(m.text)}}
         if(m.t==='wait')net('Майстер готує карту…');
         if(m.t==='msg')toast(m.text);
       });
@@ -1165,6 +1167,7 @@ function zoomAt(f,px,py){
   const s=clamp(cam.s*f,.2,3);cam.x+=px/cam.s-px/s;cam.y+=py/cam.s-py/s;cam.s=s;redraw();
 }
 // free = the DM drags a token and may put it anywhere; otherwise walls are respected
+let moveSeq=0,pendingMoves=Object.create(null);
 function moveToken(id,c,free){
   if(isDM){
     const t=S.tokens[id];if(!t||(t.x===c.x&&t.y===c.y))return;
@@ -1176,7 +1179,7 @@ function moveToken(id,c,free){
     else countDM(id,t,c);
     t.x=c.x;t.y=c.y;commit();
   }
-  else if(view&&view.mine.includes(id))send('/up',{t:'mv',pid,id,x:c.x,y:c.y});
+  else if(view&&view.mine.includes(id)){const seq=++moveSeq;pendingMoves[id]={seq,x:c.x,y:c.y};const token=view.tokens[id];if(token){token.x=c.x;token.y=c.y}draw();send('/up',{t:'mv',pid,id,x:c.x,y:c.y,seq})}
 }
 function step(dx,dy){
   const t=scene&&scene.tokens[sel];if(!t)return;
