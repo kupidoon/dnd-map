@@ -29,6 +29,8 @@ input::placeholder{color:var(--mut)}
 #net{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #stage{grid-area:stage;position:relative;min-height:0;min-width:0;overflow:hidden;background:#050403}
 canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#ini{position:absolute;left:12px;top:12px;width:min(250px,calc(100% - 24px));max-height:calc(100% - 70px);overflow:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-start;z-index:2;pointer-events:none}
+#ini>*{pointer-events:auto}#ini .card{width:100%;margin:0;padding:10px;display:flex;flex-direction:column;gap:6px}#ini label{display:flex;gap:8px;align-items:center}
 #door{position:absolute;right:12px;top:12px;padding:10px 16px;box-shadow:0 3px 12px #000a}
 #toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
 #side{grid-area:side;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);min-height:0;max-height:42vh}
@@ -96,7 +98,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 
 <div id="app" hidden>
 <div class="top"><b>Підземелля</b><span class="badge" id="role"></span><span id="net"></span><span class="sp"></span><button id="pause" hidden>⏸ Пауза</button><button id="invite" class="pri" hidden>Запросити</button></div>
-<div id="stage"><canvas id="c"></canvas><div id="toast" hidden></div><button id="door" class="pri" hidden></button></div>
+<div id="stage"><div id="ini"></div><canvas id="c"></canvas><div id="toast" hidden></div><button id="door" class="pri" hidden></button></div>
 <div class="dock">
 <button data-d="-1,0">←</button><button data-d="0,-1">↑</button><button data-d="0,1">↓</button><button data-d="1,0">→</button>
 <span id="selname"></span>
@@ -296,7 +298,8 @@ function viewFor(p){
     if(own&&t.stat)tokens[id].stat=t.stat;
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
-  return{t:'view',bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
+  const il=iniList(),init=il&&il.filter(r=>tokens[r.id]);
+  return{t:'view',init,bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
     labels:S.labels.filter(l=>!l.secret&&seen(l.x,l.y)),mine:Object.keys(S.tokens).filter(id=>p&&S.tokens[id].owner===p)};
 }
 // walking distance without crossing walls, closed doors or solid props
@@ -570,6 +573,58 @@ async function parsePDF(buf){
   return{name:name.slice(0,14),hp:hp?clamp(hp,1,999):0,dark:/т[её]мн\S*\s+зрени|darkvision|темнозір/i.test(items.map(i=>i.s).join(' ')),stat};
 }
 let onLss=null;
+
+// ---------- ініціатива ----------
+let iniPick=null; // майстер обирає фішки: Set з id
+const d20=()=>1+crypto.getRandomValues(new Uint32Array(1))[0]%20; // невеликий перекіс тут непомітний
+function dexMod(stat){
+  const m=/(?:СПР|ЛОВ|DEX)[^\d\n(]*\d+\s*\(\s*([+\-−]?\d+)\s*\)/i.exec(stat||'');
+  return m?+m[1].replace('−','-'):0;
+}
+function rollInit(id){
+  const I=S.init,t=S.tokens[id];if(!I||!t||!I.ids.includes(id)||I.rolls[id])return;
+  const d=d20(),mod=dexMod(t.stat);I.rolls[id]={d,mod,total:d+mod};
+}
+function iniList(){
+  const I=S.init;if(!I)return null;
+  return I.ids.filter(id=>S.tokens[id]).map(id=>({id,name:S.tokens[id].name,owner:S.tokens[id].owner,...I.rolls[id]}))
+    .sort((a,b)=>(b.total??-99)-(a.total??-99)||(b.mod||0)-(a.mod||0));
+}
+function iniUI(){
+  const box=$('ini');box.innerHTML='';
+  const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e};
+  const btn=(text,parent,fn,cls)=>{const b=el('button',text,parent,cls);b.onclick=fn;return b};
+  if(isDM&&iniPick){
+    const c=el('div','',box,'card');el('b','Хто в ініціативі?',c);
+    Object.entries(S.tokens).forEach(([id,t])=>{
+      const l=el('label','',c),i=el('input','',l);i.type='checkbox';i.checked=iniPick.has(id);
+      i.onchange=()=>i.checked?iniPick.add(id):iniPick.delete(id);el('span',t.name,l);
+    });
+    btn('Почати',c,()=>{
+      const ids=[...iniPick].filter(id=>S.tokens[id]);if(!ids.length){toast('Оберіть хоча б одну фішку');return}
+      S.init={ids,rolls:{}};iniPick=null;
+      ids.forEach(id=>{if(!S.tokens[id].owner)rollInit(id)}); // фішки без гравця кидають самі
+      commit();
+    },'pri');
+    btn('Скасувати',c,()=>{iniPick=null;iniUI()});return;
+  }
+  const list=isDM?iniList():view&&view.init;
+  if(!list){
+    if(isDM)btn('⚔ Почати ініціативу',box,()=>{
+      iniPick=new Set(Object.entries(S.tokens).filter(([,t])=>t.kind==='pc'||!t.hidden).map(([id])=>id));iniUI();
+    });
+    return;
+  }
+  const c=el('div','',box,'card');el('b','Ініціатива',c);
+  list.forEach((r,n)=>{
+    el('div',r.total==null?r.name+': ще не кинув':(n+1)+'. '+r.name+': '+r.total+' (к20 '+r.d+' '+(r.mod<0?'−':'+')+' '+Math.abs(r.mod)+')',c);
+    if(r.total==null&&!isDM&&view.mine.includes(r.id)){
+      const b=btn('🎲 Кинути к20',c,()=>{b.disabled=true;b.textContent='Кидаємо…';send('/up',{t:'init',pid,id:r.id});setTimeout(()=>{b.disabled=false;b.textContent='🎲 Кинути к20'},4000)},'pri');
+    }
+    if(r.total==null&&isDM)btn('Кинути за нього',c,()=>{rollInit(r.id);commit()});
+  });
+  if(isDM)btn('Завершити ініціативу',c,()=>{S.init=null;commit()});
+}
 function pickLSS(done){onLss=done;$('lssfile').click()}
 $('lssfile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!onLss)return;
@@ -623,6 +678,7 @@ function onPlayer(m){
   if(!S.players[m.pid]||paused)return;
   seenAt[m.pid]=Date.now();
   if(m.t==='need'&&Object.hasOwn(S.images,m.id))send('/dn/'+m.pid,{t:'img',id:m.id,data:S.images[m.id]});
+  if(m.t==='init'){const t=S.tokens[m.id];if(t&&t.owner===m.pid){rollInit(m.id);commit()}return}
   if(m.t==='sheet'&&okStat(m.stat)){
     const t=S.tokens[m.id];if(!t||t.owner!==m.pid)return;
     t.stat=m.stat;if(S.players[m.pid].hero)S.players[m.pid].hero.stat=m.stat;commit();
@@ -688,7 +744,7 @@ function startPlayer(cd,name,hero){
         if(!m||mq!==c)return;
         found=true;clearTimeout(timer);net('Підключено до гри '+code);
         if(m.t==='img'&&okImg(m.data)){got[m.id]=m.data;redraw()}
-        if(m.t==='view'){delivered=true;view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet()}
+        if(m.t==='view'){delivered=true;view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet();iniUI()}
         if(m.t==='wait')net('Майстер готує карту…');
         if(m.t==='msg')toast(m.text);
       });
@@ -1223,6 +1279,7 @@ function ui(){
   $('bgopt').hidden=!S.bg;$('bgnone').hidden=!!S.bg;$('bgadd').textContent=S.bg?'Замінити скан':'Завантажити скан';
   if(S.bg){['w','x','y'].forEach(k=>$('bg'+k).value=S.bg[k]);$('bgop').value=S.bg.op*100}
   renderPlayers();
+  iniUI();
 }
 const LIM={hp:[0,9999],max:[0,9999],size:[1,3],sight:[0,30],light:[0,20],dark:[0,30]};
 TF.forEach(k=>$('t-'+k).onchange=e=>{const t=S.tokens[sel];if(!t)return;let v=e.target.value;if(LIM[k])v=clamp(Math.round(+v)||0,...LIM[k]);else v=v.slice(0,14);t[k]=v;commit()});
