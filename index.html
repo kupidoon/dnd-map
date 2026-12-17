@@ -33,13 +33,15 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #ini>*{pointer-events:auto}#ini .card{width:100%;margin:0;padding:10px;display:flex;flex-direction:column;gap:6px}#ini label{display:flex;gap:8px;align-items:center}
 #door{position:absolute;right:12px;top:12px;padding:10px 16px;box-shadow:0 3px 12px #000a}
 #toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
-#combatlog{position:absolute;right:12px;bottom:12px;width:min(340px,calc(100% - 24px));max-height:42%;overflow:hidden;z-index:3;background:#1f1a12ed;border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #0008}
-#combatlog summary{padding:8px 11px;cursor:pointer;font-weight:600;list-style:none}#combatlog summary::-webkit-details-marker{display:none}
-#combatentries{max-height:min(260px,32vh);overflow:auto;padding:0 10px 8px;display:flex;flex-direction:column;gap:5px}
+#combatlog{position:relative;flex:none;width:auto;max-height:none;overflow:visible;z-index:5;background:none;border:0;border-radius:0;box-shadow:none}
+#combatlog summary{padding:6px 10px;cursor:pointer;font-weight:600;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;white-space:nowrap}#combatlog summary::-webkit-details-marker{display:none}#combatlog summary .log-label{display:inline}
+#combatentries{position:absolute;top:calc(100% + 6px);right:0;width:min(350px,calc(100vw - 20px));max-height:42vh;overflow:auto;padding:8px;background:#1f1a12f5;border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #000b;display:flex;flex-direction:column;gap:5px}#combatlog:not([open]) #combatentries{display:none}
 .combat-entry{font-size:12px;line-height:1.35;padding:6px 8px;background:var(--card);border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:520px){#combatlog{bottom:8px;right:8px;width:min(300px,calc(100% - 16px));max-height:34%}#combatentries{max-height:22vh}}
+@media(max-width:600px){.top{gap:4px;padding:4px 6px}.top button{padding:6px 8px}.top .badge{padding:2px 6px;font-size:11px}#net{font-size:11px}.top b{display:none}.pause-label{display:none}#combatlog summary{width:38px;height:38px;padding:7px;text-align:center}#combatlog summary .log-label{display:none}#combatentries{top:calc(100% + 5px);right:-70px;width:min(300px,calc(100vw - 14px));max-height:28vh}.dock{gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}.dock button{width:42px;height:42px;font-size:18px}#selname{font-size:12px;padding:2px 0}.tabs button{min-height:42px}.panel{padding:8px;gap:7px}#side{max-height:38vh;max-height:38dvh}#ini{left:6px;top:6px;width:min(205px,calc(100% - 12px));max-height:42%;font-size:13px}#ini .card{padding:8px}}
+@media(max-height:700px) and (max-width:600px){#side{max-height:34dvh}#ini{max-height:38%}#combatentries{max-height:24vh}}
+.sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.sheet-grid label{font-size:12px;color:var(--mut);min-width:0}.sheet-grid input,.sheet-grid select{width:100%;margin-top:3px}.sheet-wide{grid-column:1/-1}.sheet-sub{font-size:13px;font-weight:650;margin:4px 0 0}.sheet-grid textarea{width:100%;min-height:64px;margin-top:3px}.sheet-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #side{grid-area:side;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);min-height:0;max-height:42vh}
-.tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;padding:6px 2px}
+.tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line)}#side.compact{max-height:46px!important;overflow:hidden}#side.compact .panel{display:none!important}#sidetoggle{flex:none;max-width:38px}.tabs button{flex:1;padding:6px 2px}
 .panel{padding:10px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .grid button{padding:6px 2px;font-size:13px;line-height:1.2}
@@ -97,13 +99,25 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <label class="chk" style="margin-top:10px"><input type="checkbox" id="cdark">Є темний зір</label>
 <div class="row" style="margin-top:10px"><button id="cpicbtn">🖼 Картинка персонажа</button><img id="cpicview" alt="" width="44" height="44" style="border-radius:50%" hidden></div>
 <div class="row" style="margin-top:8px"><button id="lssbtn">📄 Лист з LSS (JSON)</button><button id="lssno" hidden>✕</button></div><div class="lbl" id="lssinfo" style="margin-top:4px"></div>
+<details id="manualsheet" class="sec" style="margin-top:10px"><summary>📝 Заповнити лист персонажа</summary><div>
+ <div class="sheet-grid">
+  <label>Клас<input id="sh-class" placeholder="Наприклад, воїн" maxlength="40"></label><label>Рівень<input id="sh-level" type="number" min="1" max="20" placeholder="1"></label>
+  <label>КЗ<input id="sh-ac" type="number" min="0" max="40" placeholder="10"></label><label>Швидкість, фт<input id="sh-speed" type="number" min="0" max="200" placeholder="30"></label>
+  <label>Бонус майстерності<input id="sh-prof" type="number" min="0" max="20" placeholder="+2"></label><label>Сила<input id="sh-str" type="number" min="1" max="40" placeholder="10"></label>
+  <label>Спритність<input id="sh-dex" type="number" min="1" max="40" placeholder="10"></label><label>Статура<input id="sh-con" type="number" min="1" max="40" placeholder="10"></label>
+  <label>Інтелект<input id="sh-int" type="number" min="1" max="40" placeholder="10"></label><label>Мудрість<input id="sh-wis" type="number" min="1" max="40" placeholder="10"></label><label class="sheet-wide">Харизма<input id="sh-cha" type="number" min="1" max="40" placeholder="10"></label>
+  <label class="sheet-wide">Володіння навичками та ряткидками<textarea id="sh-skills" placeholder="Наприклад: Атлетика +5, Уважність +3"></textarea></label>
+  <div class="sheet-sub sheet-wide">Зброя та атаки</div><label class="sheet-wide">Одна атака на рядок<textarea id="sh-attacks" placeholder="Довгий меч: ближня атака +5, досяжність 5 фт, урон 1к8+3&#10;Короткий лук: дальня атака +4, дистанція 80/320 фт, урон 1к6+2"></textarea></label>
+  <div class="sheet-sub sheet-wide">Закляття, здібності та спорядження</div><label class="sheet-wide">Закляття<textarea id="sh-spells" placeholder="Назва, СК або бонус атаки, дальність, ефект"></textarea></label><label class="sheet-wide">Уміння й особливості<textarea id="sh-features" placeholder="Пасивні вміння, риси, інші ефекти"></textarea></label><label class="sheet-wide">Спорядження<textarea id="sh-equipment" placeholder="Зброя, обладунки, предмети"></textarea></label>
+ </div><div class="sheet-actions"><button id="sheet-export">⬇ Зберегти лист у файл</button><button id="sheet-import">⬆ Завантажити лист із файлу</button></div><div class="lbl">Лист зберігається у форматі JSON. Заповнені атаки сайт використовує в меню бою.</div>
+</div></details>
 <div class="row" style="margin-top:8px"><button class="pri" id="jn">Приєднатися</button></div></div>
 <div id="serr" class="sub"></div>
 </div>
 
 <div id="app" hidden>
-<div class="top"><b>Підземелля</b><span class="badge" id="role"></span><span id="net"></span><span class="sp"></span><button id="pause" hidden>⏸ Пауза</button><button id="invite" class="pri" hidden>Запросити</button></div>
-<div id="stage"><div id="ini"></div><canvas id="c"></canvas><div id="toast" hidden></div><details id="combatlog"><summary>⚔ Журнал бою</summary><div id="combatentries"><div class="lbl">Подій ще немає</div></div></details><button id="door" class="pri" hidden></button></div>
+<div class="top"><b>Підземелля</b><span class="badge" id="role"></span><span id="net"></span><span class="sp"></span><details id="combatlog"><summary aria-label="Журнал бою">⚔ <span class="log-label">Журнал бою</span></summary><div id="combatentries"><div class="lbl">Подій ще немає</div></div></details><button id="pause" hidden>⏸ <span class="pause-label">Пауза</span></button><button id="invite" class="pri" hidden>Запросити</button></div>
+<div id="stage"><div id="ini"></div><canvas id="c"></canvas><div id="toast" hidden></div><button id="door" class="pri" hidden></button></div>
 <div class="dock">
 <button data-d="-1,0">←</button><button data-d="0,-1">↑</button><button data-d="0,1">↓</button><button data-d="1,0">→</button>
 <span id="selname"></span>
@@ -111,7 +125,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <button id="pic" title="Своя картинка" hidden>🖼</button><button id="sheetb" title="Лист персонажа" hidden>📜</button><button id="zout">−</button><button id="zfit">⤢</button><button id="zin">+</button>
 </div>
 <div id="side" hidden>
-<div class="tabs"><button data-p="map" class="on">Карта</button><button data-p="tok">Фішки</button><button data-p="fog">Туман</button><button data-p="game">Гра</button></div>
+<div class="tabs"><button data-p="map" class="on">Карта</button><button data-p="tok">Фішки</button><button data-p="fog">Туман</button><button data-p="game">Гра</button><button id="sidetoggle" aria-label="Згорнути панель">⌄</button></div>
 
 <div class="panel" id="p-map">
  <div class="grid" id="tools">
@@ -193,7 +207,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 </div>
 </div>
 
-<input type="file" id="picfile" accept="image/*" hidden>
+<input type="file" id="picfile" accept="image/*" hidden><input type="file" id="sheetfile" accept=".json,application/json" hidden>
 <input type="file" id="lssfile" accept=".pdf,.json,.txt,application/pdf,application/json,text/plain" hidden>
 <div id="sheetm" hidden><div class="card"><h2 id="sheett"></h2><div id="sheetx"></div>
 <div class="row"><button id="sheetup" class="pri">📄 Завантажити лист (LSS)</button><button id="sheetno">Закрити</button></div></div></div>
@@ -658,7 +672,7 @@ function playerIni(box,el,btn){
 // ---------- атаки та заклинання з листа ----------
 const DICE=/\d*\s*[dк]\d+(?:\s*[+\-−]\s*\d+(?!\s*[dк\d]))?/i;
 function attacksOf(stat){
- const out=[];let on=false,section='';String(stat||'').split('\n').forEach(raw=>{const l=raw.trim();if(!l)return;if(l===l.toUpperCase()&&/^[А-ЯІЇЄҐA-Z ,’'\-]+$/.test(l)){section=l;on=/АТАК|ЗБРОЯ|ЗАКЛ|ЗАМОВЛ|ДІЇ|РЕАКЦ/.test(l);return}const t=l.replace(/^•\s*/,'');if(!on||out.length>=20||!/^[A-ZА-ЯІЇЄҐЁ]/.test(t))return;const name=t.split(/[:.]|\s(?=[+\-−]\d)|\s(?=\d{1,2}\s+\d*[dк]\d)|\s(?=\d*[dк]\d)/)[0].trim().slice(0,32);let hit=/(?:^|[\s:(])([+\-−]\d+)(?![\ddк])/.exec(t.replace(DICE,' ')),dmg=DICE.exec(t);if(!hit)hit=/\s(\d{1,2})\s+(?=\d*\s*[dк]\d)/.exec(t);const feet=/(?:досяжність|дальність|дистанція|range)\s*(\d+)(?:\s*[/–-]\s*\d+)?\s*(?:фт|фут|feet|ft)?/i.exec(t),area=/(\d+)\s*[- ]?фут(?:овим|овий|ів)?\s*(конус|радіус|коло|ліні)/i.exec(t),save=/(?:ряткидок|рятівний кидок)\s*(Спритності|Сили|Статури|Інтелекту|Мудрості|Харизми|Dexterity|Strength|Constitution|Intelligence|Wisdom|Charisma)\s*(?:СК|DC)\s*(\d+)/i.exec(t);const cost=/РЕАКЦ/.test(section)?'reaction':/бонусн(?:а|ої) д|bonus action/i.test(t)?'bonus':'action';if(name)out.push({name,hit:hit?+hit[1].replace('−','-'):null,dmg:dmg?dmg[0].replace(/\s/g,'').replace(/к/gi,'d').replace('−','-'):null,range:feet?+feet[1]:(area?+area[1]:(/Дальня атака|Ranged Attack/i.test(t)?null:(hit||dmg?5:null))),shape:area?(/конус/i.test(area[2])?'cone':/ліні/i.test(area[2])?'line':'radius'):null,areaFt:area?+area[1]:0,save:save?{ability:save[1],dc:+save[2]}:null,cost})});return out;
+ const out=[];let on=false,section='';String(stat||'').split('\n').forEach(raw=>{const l=raw.trim();if(!l)return;if(l===l.toUpperCase()&&/^[А-ЯІЇЄҐA-Z ,’'\-]+$/.test(l)){section=l;on=/АТАК|ЗБРОЯ|ДІЇ|РЕАКЦ/.test(l);return}const t=l.replace(/^•\s*/,'');if(!on||out.length>=20||!/^[A-ZА-ЯІЇЄҐЁ]/.test(t))return;const name=t.split(/[:.]|\s(?=[+\-−]\d)|\s(?=\d{1,2}\s+\d*[dк]\d)|\s(?=\d*[dк]\d)/)[0].trim().slice(0,32);let hit=/(?:^|[\s:(])([+\-−]\d+)(?![\ddк])/.exec(t.replace(DICE,' ')),dmg=DICE.exec(t);if(!hit)hit=/\s(\d{1,2})\s+(?=\d*\s*[dк]\d)/.exec(t);const feet=/(?:досяжність|дальність|дистанція|range)\s*(\d+)(?:\s*[/–-]\s*\d+)?\s*(?:фт|фут|feet|ft)?/i.exec(t),area=/(\d+)\s*[- ]?фут(?:овим|овий|ів)?\s*(конус|радіус|коло|ліні)/i.exec(t),save=/(?:ряткидок|рятівний кидок)\s*(Спритності|Сили|Статури|Інтелекту|Мудрості|Харизми|Dexterity|Strength|Constitution|Intelligence|Wisdom|Charisma)\s*(?:СК|DC)\s*(\d+)/i.exec(t);const cost=/РЕАКЦ/.test(section)?'reaction':/бонусн(?:а|ої) д|bonus action/i.test(t)?'bonus':'action';if(name)out.push({name,hit:hit?+hit[1].replace('−','-'):null,dmg:dmg?dmg[0].replace(/\s/g,'').replace(/к/gi,'d').replace('−','-'):null,range:feet?+feet[1]:(area?+area[1]:(/Дальня атака|Ranged Attack/i.test(t)?null:(hit||dmg?5:null))),shape:area?(/конус/i.test(area[2])?'cone':/ліні/i.test(area[2])?'line':'radius'):null,areaFt:area?+area[1]:0,save:save?{ability:save[1],dc:+save[2]}:null,cost})});return out;
 }
 const rnd=n=>1+crypto.getRandomValues(new Uint32Array(1))[0]%n;
 function rollDmg(x,crit){
@@ -1509,7 +1523,16 @@ $('lssbtn').onclick=()=>pickLSS(r=>{
 $('lssno').onclick=()=>{ls.set('stat','');lssInfo()};
 lssInfo();
 showPic();
-const saved=ls.get('dg2')||ls.get('dg');
+const SHEET_KEYS=['class','level','ac','speed','prof','str','dex','con','int','wis','cha','skills','attacks','spells','features','equipment'];
+function getPlayerSheet(){const d={format:'dndfog-character-sheet',version:1,name:$('cname').value.trim(),hp:Math.round(+$('chp').value)||0,dark:$('cdark').checked};SHEET_KEYS.forEach(k=>{d[k]=$('sh-'+k).value.trim()});return d}
+function applyPlayerSheet(d){if(!d||d.format!=='dndfog-character-sheet')throw Error('Непідтримуваний формат листа');$('cname').value=String(d.name||'').slice(0,14);$('chp').value=clamp(Math.round(+d.hp)||0,0,999);$('cdark').checked=!!d.dark;SHEET_KEYS.forEach(k=>{const el=$('sh-'+k),v=d[k];el.value=v==null?'':String(v).slice(0,['attacks','spells','features','equipment','skills'].includes(k)?1800:60)});$('manualsheet').open=true;savePlayerDraft()}
+function savePlayerDraft(){try{ls.set('hero-sheet-draft',JSON.stringify(getPlayerSheet()))}catch(e){}}
+function manualStat(){const d=getPlayerSheet(),out=[];if(!SHEET_KEYS.some(k=>d[k]))return '';const title=[d.name,d.class,d.level?'рів. '+d.level:''].filter(Boolean).join(' · ');if(title)out.push(title);const head=[d.ac&&'КЗ '+d.ac,d.hp&&'HP '+d.hp,d.speed&&'Швидкість: '+d.speed+' фт',d.prof&&'Майстерність '+sgn(+d.prof)].filter(Boolean);if(head.length)out.push(head.join(' · '));const abilities=[['СИЛ','str'],['СПР','dex'],['СТА','con'],['ІНТ','int'],['МДР','wis'],['ХАР','cha']].filter(([,k])=>d[k]!==''&&Number.isFinite(+d[k])).map(([n,k])=>{const v=clamp(+d[k],1,40);return n+' '+v+' ('+sgn(Math.floor((v-10)/2))+')'});if(abilities.length)out.push(abilities.join(' · '));if(d.skills)out.push('Навички та ряткидки: '+d.skills);if(d.attacks)out.push('','АТАКИ',d.attacks);if(d.spells)out.push('','ЗАКЛЯТТЯ',d.spells);if(d.features)out.push('','УМІННЯ ТА РИСИ',d.features);if(d.equipment)out.push('','СПОРЯДЖЕННЯ',d.equipment);return out.join('\n').slice(0,4500)}
+$('#manualsheet input,#manualsheet textarea').forEach(el=>el.addEventListener('input',savePlayerDraft));['cname','chp','cdark'].forEach(id=>$(id).addEventListener('input',savePlayerDraft));
+try{const draft=JSON.parse(ls.get('hero-sheet-draft')||'null');if(draft&&draft.format==='dndfog-character-sheet')applyPlayerSheet(draft)}catch(e){}
+$('sheet-export').onclick=()=>{const d=getPlayerSheet();if(!d.name){$('serr').textContent='Спершу введіть імʼя персонажа';return}const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Лист персонажа.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('sheet-import').onclick=()=>$('sheetfile').click();$('sheetfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>512000)throw Error('Файл завеликий');const d=JSON.parse(await f.text());if(d&&d.format==='dndfog-character-sheet'){applyPlayerSheet(d);$('serr').textContent='Лист завантажено з файлу'}else{const legacy=parseLSS(JSON.stringify(d));if(!legacy)throw Error('Непідтримуваний формат JSON');if(legacy.name)$('cname').value=legacy.name;if(legacy.hp)$('chp').value=legacy.hp;$('cdark').checked=legacy.dark;ls.set('stat',legacy.stat);lssInfo();savePlayerDraft();$('serr').textContent='Лист LSS завантажено'}}catch(err){$('serr').textContent=err.message||'Не вдалося прочитати JSON листа'}};
+$('sidetoggle').onclick=()=>{const side=$('side');side.classList.toggle('compact');$('sidetoggle').textContent=side.classList.contains('compact')?'⌃':'⌄';$('sidetoggle').setAttribute('aria-label',side.classList.contains('compact')?'Розгорнути панель':'Згорнути панель')};const saved=ls.get('dg2')||ls.get('dg');
 if(saved&&!qr)$('resume').hidden=false;
 $('mk').onclick=()=>{if(saved&&!confirm('Почати з чистої карти? Збережену гру буде замінено.'))return;startHost(false)};
 $('resume').onclick=()=>startHost(true);
@@ -1519,7 +1542,7 @@ $('jn').onclick=()=>{
   if(!c||!n||!hero.name||!(hero.hp>0)){$('serr').textContent='Заповніть код, своє імʼя, імʼя персонажа та HP';return}
   ls.set('name',n);ls.set('hero',JSON.stringify(hero));
   if(okPic(ls.get('pic')))hero.pic=ls.get('pic');
-  if(okStat(ls.get('stat')))hero.stat=ls.get('stat');
+  const manual=manualStat();if(okStat(manual))ls.set('stat',manual);if(okStat(ls.get('stat')))hero.stat=ls.get('stat');
   startPlayer(c,n,hero);
 };
 </script>
