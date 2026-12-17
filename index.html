@@ -86,6 +86,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 #sheetm{position:fixed;inset:0;z-index:10;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px}
 #sheetm .card{max-width:520px;width:100%;max-height:85vh;overflow:auto;margin:0}
 #sheetx{white-space:pre-wrap;font-size:13px;line-height:1.5;background:var(--card);border-radius:8px;padding:10px;margin-bottom:10px}
+#pcbuilder{margin:10px 0}#pcbuilder>div{gap:8px}#pcbuilder .fields{grid-template-columns:repeat(3,minmax(0,1fr))}#pcbuilder .fields select{width:100%;margin-top:3px}.buildchecks{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:190px;overflow:auto}.buildcheck{display:flex;gap:6px;align-items:flex-start;padding:5px 6px;background:var(--card);border-radius:7px;font-size:13px}.buildcheck input{flex:none;margin-top:3px}#bpreview{white-space:pre-wrap;max-height:110px;overflow:auto;padding:7px;background:var(--card);border-radius:7px}@media(max-width:520px){#pcbuilder .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.buildchecks{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -96,6 +97,14 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <div class="card"><h2>Я гравець</h2><p>Введіть код від майстра та опишіть свого персонажа.</p>
 <div class="row"><input type="text" id="code" placeholder="Код" maxlength="6" autocapitalize="characters"><input type="text" id="pname" placeholder="Ваше імʼя" maxlength="14"></div>
 <div class="row" style="margin-top:8px"><input type="text" id="cname" placeholder="Імʼя персонажа" maxlength="14" style="flex:1"><input type="number" id="chp" placeholder="HP" min="1" max="999" inputmode="numeric" style="width:90px"></div>
+<details id="pcbuilder" class="sec" open><summary>🛡 Бойовий лист · редакція 2014</summary><div>
+<div class="two"><label class="num">Раса<select id="br"><option value="human">Людина</option><option value="elf">Ельф</option><option value="halfelf">Напівельф</option><option value="dwarf">Дворф</option></select></label><label class="num">Підраса<select id="bs"></select></label></div>
+<div class="two"><label class="num">Клас<select id="bc"><option value="barbarian">Варвар</option><option value="fighter">Воїн</option><option value="sorcerer">Чародій</option><option value="wizard">Чарівник</option><option value="paladin">Паладин</option></select></label><label class="num">Рівень<select id="bl"></select></label></div>
+<label class="num">Підклас<select id="bsub"></select></label><div class="lbl">Характеристики: point buy, 27 очок до бонусів раси</div><div class="fields" id="babilities"></div><div class="lbl" id="bpoints"></div>
+<div class="two"><label class="num">Зброя<select id="bw1"></select></label><label class="num">Друга зброя<select id="bw2"></select></label></div>
+<div class="lbl">Закляття, доступні класу й рівню</div><div id="bspells" class="buildchecks"></div><div class="lbl" id="bspellnote"></div>
+<div class="lbl" id="bpreview"></div><div class="two"><button id="bexport">⬇ Скачати лист JSON</button><button id="bimport">⬆ Завантажити лист JSON</button></div><input id="bfile" type="file" accept=".json,application/json" hidden>
+</div></details>
 <label class="chk" style="margin-top:10px"><input type="checkbox" id="cdark">Є темний зір</label>
 <div class="row" style="margin-top:10px"><button id="cpicbtn">🖼 Картинка персонажа</button><img id="cpicview" alt="" width="44" height="44" style="border-radius:50%" hidden></div>
 <div class="row" style="margin-top:8px"><button id="lssbtn">📄 Лист з LSS (JSON)</button><button id="lssno" hidden>✕</button></div><div class="lbl" id="lssinfo" style="margin-top:4px"></div>
@@ -717,9 +726,9 @@ function iniUI(){
   if(isDM&&S.init&&!iniPick)btn('＋ Додати в ініціативу',box,()=>{iniPick=new Set();iniUI()});
   if(isDM&&S.init&&iniPick){
     const c=el('div','',box,'card');el('b','Додати учасників',c);
-    const already=new Set(S.init.ids),available=Object.entries(S.tokens).filter(([id,t])=>!already.has(id)&&!t.hidden);
+    const already=new Set(S.init.ids),available=Object.entries(S.tokens).filter(([id])=>!already.has(id));
     if(!available.length)el('div','Немає нових видимих фішок',c,'lbl');
-    available.forEach(([id,t])=>{const l=el('label','',c),i=el('input','',l);i.type='checkbox';i.checked=iniPick.has(id);i.onchange=()=>i.checked?iniPick.add(id):iniPick.delete(id);el('span',t.name,l)});
+    available.forEach(([id,t])=>{const l=el('label','',c),i=el('input','',l);i.type='checkbox';i.checked=iniPick.has(id);i.onchange=()=>i.checked?iniPick.add(id):iniPick.delete(id);el('span',t.name+(t.hidden?' (прихована)':''),l)});
     btn('Додати обраних',c,()=>{const ids=[...iniPick].filter(id=>S.tokens[id]&&!already.has(id));if(!ids.length){toast('Оберіть хоча б одну фішку');return}const current=turnInfo();S.init.ids.push(...ids);S.init.rolls=S.init.rolls||{};S.init.spent=S.init.spent||{};ids.forEach(id=>{rollInit(id);S.init.spent[id]={action:true,bonus:true,reaction:true}});if(current)S.init.turn=current.id;iniPick=null;commit()},'pri');
     btn('Скасувати',c,()=>{iniPick=null;iniUI()});return;
   }
@@ -1513,6 +1522,50 @@ $('pname').value=ls.get('name')||'';
 try{const h=JSON.parse(ls.get('hero'))||{};$('cname').value=h.name||'';$('chp').value=h.hp||'';$('cdark').checked=!!h.dark}catch(e){}
 function showPic(){const d=ls.get('pic');if(okPic(d)){$('cpicview').src=d;$('cpicview').hidden=false}}
 $('cpicbtn').onclick=()=>pickPic(d=>{ls.set('pic',d);showPic()});
+// ---------- автоматичний бойовий лист за правилами 2014 року ----------
+(()=>{
+const el=id=>$(id), ab=[['str','СИЛ'],['dex','СПР'],['con','СТА'],['int','ІНТ'],['wis','МДР'],['cha','ХАР']];
+const races={human:['Людина',30,{str:1,dex:1,con:1,int:1,wis:1,cha:1},[]],elf:['Ельф',30,{dex:2},['Високий ельф','Лісовий ельф','Дроу']],halfelf:['Напівельф',30,{cha:2},[]],dwarf:['Дворф',25,{con:2},['Гірський дворф','Щитовий дворф']]};
+const cls={barbarian:['Варвар',12,'str',3,['Берсерк','Тотемний воїн']],fighter:['Воїн',10,'str',3,['Чемпіон','Майстер бойових прийомів','Містичний лицар']],sorcerer:['Чародій',6,'cha',1,['Драконяча спадщина','Дика магія']],wizard:['Чарівник',6,'int',2,['Огородження','Викликання','Прорікання','Зачарування','Евокація','Ілюзія','Некромантія','Перетворення']],paladin:['Паладин',10,'str',3,['Відданість','Прадавні','Помста']]};
+const weapons=[['Без зброї','1к1','дробильного',1,5],['Кинджал','1к4','колотого',1,20],['Ручна сокира','1к6','рубального',1,20],['Посох','1к6','дробильного',1,5],['Спис','1к6','колотого',1,20],['Булава','1к6','дробильного',1,5],['Короткий меч','1к6','колотого',1,5],['Рапіра','1к8','колотого',0,5],['Довгий меч','1к8','рубального',0,5],['Велика сокира','1к12','рубального',0,5],['Короткий лук','1к6','колотого',1,80],['Довгий лук','1к8','колотого',0,150],['Арбалет','1к8','колотого',1,80]];
+const sp={sorcerer:[['Вогняний промінь',0,'евокація','atk'],['Крижаний дотик',0,'некромантія','atk'],['Промінь морозу',0,'евокація','atk'],['Чарівна стріла',1,'евокація','auto'],['Щит',1,'огородження','buff'],['Пекучі руки',1,'евокація','dex'],['Громова хвиля',1,'евокація','con'],['Сон',1,'зачарування','buff'],['Розпечений промінь',2,'евокація','atk'],['Туманний крок',2,'викликання','buff'],['Вогняна куля',3,'евокація','dex'],['Блискавка',3,'евокація','dex'],['Страх',3,'ілюзія','wis']],
+wizard:[['Вогняний промінь',0,'евокація','atk'],['Крижаний дотик',0,'некромантія','atk'],['Мала ілюзія',0,'ілюзія','buff'],['Чарівна стріла',1,'евокація','auto'],['Щит',1,'огородження','buff'],['Пекучі руки',1,'евокація','dex'],['Громова хвиля',1,'евокація','con'],['Сон',1,'зачарування','buff'],['Розпечений промінь',2,'евокація','atk'],['Туманний крок',2,'викликання','buff'],['Утримання особи',2,'зачарування','wis'],['Вогняна куля',3,'евокація','dex'],['Блискавка',3,'евокація','dex'],['Контрзакляття',3,'огородження','buff']],
+paladin:[['Благословення',1,'зачарування','buff'],['Наказ',1,'зачарування','wis'],['Лікування ран',1,'викликання','buff'],['Божественна прихильність',1,'викликання','buff'],['Щит віри',1,'огородження','buff'],['Допомога',2,'огородження','buff'],['Магічна зброя',2,'перетворення','buff'],['Розсіювання магії',3,'огородження','buff']]};
+const cost={8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9},base={str:15,dex:14,con:13,int:12,wis:10,cha:8},state={spells:[],saved:{}};
+const mod=n=>Math.floor((n-10)/2),sg=n=>n>=0?'+'+n:String(n);
+function subr(){let r=races[el('br').value],q=el('bs');q.innerHTML='';(r[3].length?r[3]:['—']).forEach(x=>q.add(new Option(x,x)));q.disabled=!r[3].length}
+function subs(){let c=cls[el('bc').value],q=el('bsub');q.innerHTML='';if(+el('bl').value<c[3]){q.add(new Option('Обирається з '+c[3]+' рівня',''));q.disabled=true}else{q.disabled=false;c[4].forEach(x=>q.add(new Option(x,x)))}}
+function abilities(){let box=el('babilities');box.innerHTML='';ab.forEach(([k,n])=>{let l=document.createElement('label'),q=document.createElement('select');l.textContent=n;q.id='ba-'+k;for(let i=8;i<=15;i++)q.add(new Option(i,i));q.value=state.saved[k]||base[k];l.appendChild(q);box.appendChild(l)})}
+function racial(){let b={...races[el('br').value][2]};if(el('br').value==='halfelf'){b[state.h1||'str']=(b[state.h1||'str']||0)+1;b[state.h2||'dex']=(b[state.h2||'dex']||0)+1}return b}
+function chosen(){return Object.fromEntries(ab.map(([k])=>[k,+el('ba-'+k).value+(racial()[k]||0)]))}
+function fillWeapons(){['bw1','bw2'].forEach(id=>{let q=el(id),old=q.value;q.innerHTML='';if(id==='bw2')q.add(new Option('—',''));weapons.forEach(w=>{let c=el('bc').value,ok=w[3]||['barbarian','fighter','paladin'].includes(c);if(c==='sorcerer'||c==='wizard')ok=w[3]&&w[0]!=='Ручна сокира'&&w[0]!=='Спис'&&w[0]!=='Булава'&&w[0]!=='Короткий меч';if(ok)q.add(new Option(w[0],w[0]))});if([...q.options].some(o=>o.value===old))q.value=old})}
+function spellOptions(){
+let c=el('bc').value,lev=+el('bl').value,sub=el('bsub').value,list=sp[c]||[];
+if(c==='fighter'&&sub==='Містичний лицар')list=(sp.wizard||[]).filter(x=>x[2]==='евокація'||x[2]==='огородження');
+if(c==='barbarian'||(c==='fighter'&&sub!=='Містичний лицар')||(c==='paladin'&&lev<2)){state.spells=[];el('bspells').innerHTML='';el('bspellnote').textContent='Для цього класу та рівня закляття ще недоступні.';return}
+let max=c==='sorcerer'?([0,2,3,4,5,6,7,8,9,10,11,12,12,13,13,14,14,15,15,15,15][lev]):c==='wizard'?Math.max(1,mod(+el('ba-int').value)+lev):c==='paladin'?Math.max(1,mod(+el('ba-cha').value)+Math.floor(lev/2)):Math.max(2,Math.floor(lev/2)+1);
+let avail=list.filter(x=>x[1]===0||x[1]<=Math.min(5,Math.ceil(lev/2)));
+if(c==='sorcerer')max=Math.min(max,avail.length);
+state.spells=state.spells.filter(n=>avail.some(x=>x[0]===n));let box=el('bspells');box.innerHTML='';
+avail.forEach(x=>{let l=document.createElement('label'),i=document.createElement('input');l.className='buildcheck';i.type='checkbox';i.checked=state.spells.includes(x[0]);i.onchange=()=>{if(i.checked&&state.spells.length>=max){i.checked=false;el('bspellnote').textContent='Ліміт вибору: '+max;return}state.spells=i.checked?state.spells.concat(x[0]):state.spells.filter(n=>n!==x[0]);refresh(false)};l.append(i,document.createTextNode(x[0]+' · '+(x[1]?'рівень '+x[1]:'замовляння')));box.appendChild(l)});
+el('bspellnote').textContent=(c==='wizard'?'Підготовлені закляття · ':c==='fighter'?'Містичний лицар, обмежені школи · ':'Виберіть доступні закляття · ')+'максимум '+max;
+}
+function make(){
+let c=el('bc').value,C=cls[c],lv=+el('bl').value,A=chosen(),prof=2+Math.floor((lv-1)/4),hp=C[1]+mod(A.con)+(lv-1)*(Math.floor(C[1]/2)+1+mod(A.con));
+let ac=c==='barbarian'?10+mod(A.dex)+mod(A.con):['wizard','sorcerer'].includes(c)?10+mod(A.dex):c==='fighter'||c==='paladin'?16:12+Math.min(mod(A.dex),2);
+let lines=ab.map(x=>x[1]+' '+A[x[0]]+' ('+sg(mod(A[x[0]]))+')').join(' · ');
+let out='Бойовий лист · D&D 5e редакція 2014\\n'+C[0]+' '+el('bsub').value+' · '+races[el('br').value][0]+' ('+el('bs').value+') · рівень '+lv+'\\nКЗ '+ac+'\\nHP '+hp+'\\nШвидкість '+races[el('br').value][1]+' фт\\n'+lines+'\\n\\nАТАКИ\\n';
+let sel=[el('bw1').value,el('bw2').value].filter(Boolean).map(n=>weapons.find(w=>w[0]===n)).filter(Boolean);
+out+=sel.map(w=>{let ranged=w[4]>5,ability=ranged?A.dex:(w[0]==='Кинджал'||w[0]==='Короткий меч'||w[0]==='Рапіра'?Math.max(A.str,A.dex):A.str),m=mod(ability);return '• '+w[0]+'. '+(ranged?'Дальня':'Ближня')+' атака: '+sg(m+prof)+' до влучання, '+(ranged?'дальність ':'досяжність ')+w[4]+' фт. Влучання: '+w[1]+sg(m)+' '+w[2]+' урону.'}).join('\\n');
+if(!sel.length)out+='• Без зброї. Ближня атака: '+sg(mod(A.str)+prof)+' до влучання, досяжність 5 фт. Влучання: 1к1+'+mod(A.str)+' дробильного урону.';
+let spells=state.spells.map(n=>(sp[c]||sp.wizard).find(x=>x[0]===n)).filter(Boolean);
+if(spells.length){out+='\\n\\nЗАКЛЯТТЯ\\n';out+=spells.map(x=>{let dc=8+prof+mod(A[C[2]]),bonus=sg(prof+mod(A[C[2]]));if(x[3]==='atk')return '• '+x[0]+'. Дальня атака: '+bonus+' до влучання, дальність 60 фт. Влучання: 1к8 урону.';if(x[3]==='dex'||x[3]==='con'||x[3]==='wis')return '• '+x[0]+'. Ряткидок '+({dex:'Спритності',con:'Статури',wis:'Мудрості'}[x[3]])+' СК '+dc+', дальність 60 фт. Провал: 3к6 урону.';return '• '+x[0]+'. Дальність 60 фт.'}).join('\\n')}
+return {format:'dnd-battle-sheet',version:1,edition:'2014',name:el('cname').value.trim(),hp:hp,dark:['elf','halfelf','dwarf'].includes(el('br').value),stat:out,level:lv,race:el('br').value,subrace:el('bs').value,class:c,subclass:el('bsub').value,abilities:A,spells:state.spells.slice(),pointBuy:Object.fromEntries(ab.map(x=>[x[0],+el('ba-'+x[0]).value]))}
+}
+function refresh(rerender=true){if(rerender){subs();fillWeapons();spellOptions()}let sum=ab.reduce((n,x)=>n+(cost[+el('ba-'+x[0]).value]||0),0),h=make();el('bpoints').textContent='Витрачено '+sum+'/27 очок'+(sum>27?' — перевищено':'');el('bpreview').textContent=h.stat;el('chp').value=h.hp;el('cdark').checked=h.dark;if(h.name)el('cname').value=h.name;ls.set('builderdraft',JSON.stringify({...h,pointBuy:Object.fromEntries(ab.map(x=>[x[0],+el('ba-'+x[0]).value]))}))}
+function init(){for(let i=1;i<=20;i++)el('bl').add(new Option(i,i));subr();abilities();subs();fillWeapons();spellOptions();['br','bs','bc','bl','bsub','bw1','bw2'].forEach(id=>el(id).onchange=()=>{if(id==='br')subr();refresh()});el('babilities').onchange=()=>refresh();el('bexport').onclick=()=>{let h=make();if(!h.name){alert('Введіть імʼя персонажа');return}let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(h,null,2)],{type:'application/json'}));a.download=(h.name+'.json');a.click();URL.revokeObjectURL(a.href)};el('bimport').onclick=()=>el('bfile').click();el('bfile').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(d.format!=='dnd-battle-sheet')throw Error('Це не бойовий лист сайту');el('br').value=d.race;subr();el('bs').value=d.subrace;el('bc').value=d.class;el('bl').value=d.level;state.saved=d.pointBuy||{};abilities();subs();el('bsub').value=d.subclass||'';state.spells=d.spells||[];if(d.name)el('cname').value=d.name;refresh()}catch(x){alert(x.message)}e.target.value=''};try{let d=JSON.parse(ls.get('builderdraft')||'null');if(d){el('br').value=d.race||'human';subr();el('bs').value=d.subrace;el('bc').value=d.class||'barbarian';el('bl').value=d.level||1;state.saved=d.pointBuy||{};abilities();subs();el('bsub').value=d.subclass||'';state.spells=d.spells||[];if(d.name)el('cname').value=d.name;refresh()}}catch{}}
+init();window.buildBattleHero=make;
+})();
 function lssInfo(){const v=ls.get('stat');$('lssno').hidden=!okStat(v);$('lssinfo').textContent=okStat(v)?'✓ Лист завантажено: '+v.split('\n')[0].slice(0,60):''}
 $('lssbtn').onclick=()=>pickLSS(r=>{
   if(r.name)$('cname').value=r.name;if(r.hp)$('chp').value=r.hp;$('cdark').checked=r.dark;
@@ -1527,11 +1580,14 @@ $('mk').onclick=()=>{if(saved&&!confirm('Почати з чистої карти
 $('resume').onclick=()=>startHost(true);
 $('jn').onclick=()=>{
   const c=$('code').value.trim(),n=$('pname').value.trim();
+  const generated=window.buildBattleHero?window.buildBattleHero():null;
   const hero={name:$('cname').value.trim(),hp:Math.round(+$('chp').value),dark:$('cdark').checked};
+  if(generated&&Object.values(generated.pointBuy||{}).reduce((a,v)=>a+({8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9}[v]||0),0)>27){$('serr').textContent='Характеристики не можуть перевищувати 27 очок';return}
   if(!c||!n||!hero.name||!(hero.hp>0)){$('serr').textContent='Заповніть код, своє імʼя, імʼя персонажа та HP';return}
   ls.set('name',n);ls.set('hero',JSON.stringify(hero));
   if(okPic(ls.get('pic')))hero.pic=ls.get('pic');
-  if(okStat(ls.get('stat')))hero.stat=ls.get('stat');
+  if(generated&&generated.stat){hero.stat=generated.stat;hero.hp=generated.hp;ls.set('stat',generated.stat);ls.set('hero',JSON.stringify(hero))}
+  else if(okStat(ls.get('stat')))hero.stat=ls.get('stat');
   startPlayer(c,n,hero);
 };
 </script>
