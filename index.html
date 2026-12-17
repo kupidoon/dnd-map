@@ -710,7 +710,7 @@ function doSpellCast(from,i,to,attackerPid=''){castSpell(from,i,to,attackerPid)}
 function slashAt(x,y){const r=cv.getBoundingClientRect(),elx=document.createElement('span');elx.id='attackfx';elx.textContent='⚔';elx.style.left=(r.left+(x*Z-cam.x)*cam.s)+'px';elx.style.top=(r.top+(y*Z-cam.y)*cam.s)+'px';document.body.appendChild(elx);setTimeout(()=>elx.remove(),400)}
 function animateSlash(from,to){const a=S.tokens[from],b=S.tokens[to];if(!a||!b)return;const A=centers(a),B=centers(b);slashAt((A.x+B.x)/2,(A.y+B.y)/2);Object.keys(S.players).filter(online).forEach(id=>send('/dn/'+id,{t:'fx',x:(A.x+B.x)/2,y:(A.y+B.y)/2}))}
 function combatAttacks(t){
- const list=combatAttacks(t);if(t.kind==='pc'&&!list.some(w=>w.name==='Кулак')){const lv=+( /рівень\s+(\d+)/i.exec(t.stat||'')||[])[1]||1,prof=2+Math.floor((lv-1)/4);list.push({name:'Кулак',hit:prof+saveMod(t.stat,'Сили'),dmg:'1d1',range:5,cost:'action'})}return list;
+ const list=attacksOf(t.stat);if(t.kind==='pc'&&!list.some(w=>w.name==='Кулак')){const lv=+( /рівень\s+(\d+)/i.exec(t.stat||'')||[])[1]||1,prof=2+Math.floor((lv-1)/4);list.push({name:'Кулак',hit:prof+saveMod(t.stat,'Сили'),dmg:'1d1',range:5,cost:'action'})}return list;
 }
 const rnd=n=>1+crypto.getRandomValues(new Uint32Array(1))[0]%n;
 function rollDmg(x,crit){
