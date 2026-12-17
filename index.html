@@ -48,6 +48,9 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #selname{flex:1 0 100%;order:-1;text-align:center;font-size:13px;color:var(--mut)}
 body.nl .dock{padding-bottom:62px}
 #code{text-transform:uppercase}
+#crop{position:fixed;inset:0;z-index:10;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;overflow:auto}
+#cropc{width:min(80vw,288px,50vh);aspect-ratio:1;touch-action:none;cursor:grab;border-radius:12px;flex:none}
+#cropz{width:min(80vw,288px);accent-color:var(--acc);padding:0}
 @media(min-width:900px){
  #app{grid-template:"top top" auto "stage side" 1fr "dock side" auto/minmax(0,1fr) 340px}
  #app.player{grid-template:"top" auto "stage" 1fr "dock" auto/minmax(0,1fr)}
@@ -134,6 +137,12 @@ body.nl .dock{padding-bottom:62px}
 </div>
 
 <input type="file" id="picfile" accept="image/*" hidden>
+<div id="crop" hidden>
+<div>Посуньте й збільште картинку</div>
+<canvas id="cropc" width="288" height="288"></canvas>
+<input type="range" id="cropz" min="0" max="1000" aria-label="Масштаб">
+<div class="row"><button id="cropno">Скасувати</button><button id="cropok" class="pri">Готово</button></div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
@@ -328,17 +337,58 @@ function picture(id){
 }
 let onPic=null;
 function pickPic(done){onPic=done;$('picfile').click()}
+// the user chooses which part of the image goes into the round token
+const cc=$('cropc'),cx2=cc.getContext('2d'),CS=288;
+let crop=null;
+function drawCrop(ctx,size){
+  const k=size/CS,{im,s,x,y}=crop;
+  ctx.fillStyle='#2a2318';ctx.fillRect(0,0,size,size);
+  ctx.drawImage(im,x*k,y*k,im.width*s*k,im.height*s*k);
+}
+function showCrop(){
+  const {im}=crop;
+  // the middle of the circle always stays on the image, so it cannot be lost
+  crop.x=clamp(crop.x,CS/2-im.width*crop.s,CS/2);crop.y=clamp(crop.y,CS/2-im.height*crop.s,CS/2);
+  drawCrop(cx2,CS);
+  cx2.fillStyle='rgba(0,0,0,.65)';cx2.beginPath();cx2.rect(0,0,CS,CS);cx2.arc(CS/2,CS/2,CS/2-2,0,2*Math.PI);cx2.fill('evenodd');
+  cx2.strokeStyle='#e0894f';cx2.lineWidth=3;cx2.beginPath();cx2.arc(CS/2,CS/2,CS/2-2,0,7);cx2.stroke();
+  $('cropz').value=Math.round(1000*Math.log(crop.s/crop.min)/Math.log(crop.max/crop.min));
+}
+function zoomCrop(s,px=CS/2,py=CS/2){
+  s=clamp(s,crop.min,crop.max);
+  crop.x=px-(px-crop.x)*s/crop.s;crop.y=py-(py-crop.y)*s/crop.s;crop.s=s;showCrop();
+}
+function closeCrop(){if(crop)URL.revokeObjectURL(crop.url);crop=null;$('crop').hidden=true}
 function shrink(file,done){
   const url=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{
-    const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');
-    const side=Math.min(im.width,im.height);x.fillStyle='#2a2318';x.fillRect(0,0,96,96);
-    x.drawImage(im,(im.width-side)/2,(im.height-side)/2,side,side,0,0,96,96);
-    URL.revokeObjectURL(url);done(c.toDataURL('image/jpeg',.82));
+    const cover=CS/Math.min(im.width,im.height),contain=CS/Math.max(im.width,im.height);
+    // tall pictures start at the top, where the face usually is
+    crop={im,url,done,s:cover,min:contain,max:cover*8,x:(CS-im.width*cover)/2,y:im.height>im.width?0:(CS-im.height*cover)/2};
+    $('crop').hidden=false;showCrop();
   };
   im.onerror=()=>{URL.revokeObjectURL(url);toast('Не вдалося відкрити картинку');$('serr').textContent='Не вдалося відкрити картинку'};
   im.src=url;
 }
+$('cropok').onclick=()=>{
+  if(!crop)return;
+  const c=document.createElement('canvas');c.width=c.height=96;drawCrop(c.getContext('2d'),96);
+  const done=crop.done;closeCrop();done(c.toDataURL('image/jpeg',.85));
+};
+$('cropno').onclick=closeCrop;
+$('cropz').oninput=e=>{if(crop)zoomCrop(crop.min*Math.pow(crop.max/crop.min,e.target.value/1000))};
+const cpt=new Map(),cpos=e=>{const b=cc.getBoundingClientRect();return{x:(e.clientX-b.left)*CS/b.width,y:(e.clientY-b.top)*CS/b.height}};
+cc.addEventListener('pointerdown',e=>{cc.setPointerCapture(e.pointerId);cpt.set(e.pointerId,cpos(e))});
+cc.addEventListener('pointermove',e=>{
+  const old=cpt.get(e.pointerId);if(!old||!crop)return;
+  const cur=cpos(e),other=[...cpt].find(([id])=>id!==e.pointerId);cpt.set(e.pointerId,cur);
+  if(!other){crop.x+=cur.x-old.x;crop.y+=cur.y-old.y;showCrop();return}
+  const o=other[1],d0=Math.hypot(old.x-o.x,old.y-o.y),d1=Math.hypot(cur.x-o.x,cur.y-o.y);
+  crop.x+=(cur.x-old.x)/2;crop.y+=(cur.y-old.y)/2;
+  if(d0>10)zoomCrop(crop.s*d1/d0,(cur.x+o.x)/2,(cur.y+o.y)/2);else showCrop();
+});
+['pointerup','pointercancel'].forEach(n=>cc.addEventListener(n,e=>cpt.delete(e.pointerId)));
+cc.addEventListener('wheel',e=>{e.preventDefault();if(crop){const p=cpos(e);zoomCrop(crop.s*Math.exp(-e.deltaY*.0015),p.x,p.y)}},{passive:false});
 $('picfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&onPic)shrink(f,onPic)};
 
 // ---------- network ----------
@@ -796,6 +846,7 @@ cv.addEventListener('pointercancel',e=>finish(e,true));
 cv.addEventListener('wheel',e=>{e.preventDefault();const b=cv.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-b.left,e.clientY-b.top)},{passive:false});
 new ResizeObserver(()=>redraw()).observe($('stage'));
 addEventListener('keydown',e=>{
+  if(crop){if(e.key==='Escape')closeCrop();return}
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$('app').hidden)return;
   const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   if(arrows[e.key]){e.preventDefault();step(...arrows[e.key]);return}
