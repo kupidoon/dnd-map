@@ -74,6 +74,9 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 .sec label.num{font-size:12px;color:var(--mut);min-width:0}
 #mons button{display:flex;align-items:center;gap:8px;padding:5px;text-align:left;font-size:13px;line-height:1.25}
 #mons img{width:44px;height:44px;border-radius:50%;flex:none}
+#sheetm{position:fixed;inset:0;z-index:10;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px}
+#sheetm .card{max-width:520px;width:100%;max-height:85vh;overflow:auto;margin:0}
+#sheetx{white-space:pre-wrap;font-size:13px;line-height:1.5;background:var(--card);border-radius:8px;padding:10px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -86,6 +89,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <div class="row" style="margin-top:8px"><input type="text" id="cname" placeholder="Імʼя персонажа" maxlength="14" style="flex:1"><input type="number" id="chp" placeholder="HP" min="1" max="999" inputmode="numeric" style="width:90px"></div>
 <label class="chk" style="margin-top:10px"><input type="checkbox" id="cdark">Є темний зір</label>
 <div class="row" style="margin-top:10px"><button id="cpicbtn">🖼 Картинка персонажа</button><img id="cpicview" alt="" width="44" height="44" style="border-radius:50%" hidden></div>
+<div class="row" style="margin-top:8px"><button id="lssbtn">📄 Лист з LSS (JSON)</button><button id="lssno" hidden>✕</button></div><div class="lbl" id="lssinfo" style="margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><button class="pri" id="jn">Приєднатися</button></div></div>
 <div id="serr" class="sub"></div>
 </div>
@@ -97,7 +101,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 <button data-d="-1,0">←</button><button data-d="0,-1">↑</button><button data-d="0,1">↓</button><button data-d="1,0">→</button>
 <span id="selname"></span>
 <button id="undo" title="Скасувати (Ctrl+Z)">↶</button><button id="redo" title="Повернути (Ctrl+Y)">↷</button>
-<button id="pic" title="Своя картинка" hidden>🖼</button><button id="zout">−</button><button id="zfit">⤢</button><button id="zin">+</button>
+<button id="pic" title="Своя картинка" hidden>🖼</button><button id="sheetb" title="Лист персонажа" hidden>📜</button><button id="zout">−</button><button id="zfit">⤢</button><button id="zin">+</button>
 </div>
 <div id="side" hidden>
 <div class="tabs"><button data-p="map" class="on">Карта</button><button data-p="tok">Фішки</button><button data-p="fog">Туман</button><button data-p="game">Гра</button></div>
@@ -149,7 +153,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
  <div id="tlist" style="display:flex;flex-direction:column;gap:4px"></div>
  <div id="tform" hidden style="display:flex;flex-direction:column;gap:8px">
   <div class="row"><input type="text" id="t-name" maxlength="14"><input type="color" id="t-color"></div>
-  <div class="row"><button id="t-pic">🖼 Картинка</button><button id="t-nopic">Прибрати картинку</button></div>
+  <div class="row"><button id="t-pic">🖼 Картинка</button><button id="t-nopic">Прибрати картинку</button><button id="t-lss">📄 Лист з LSS</button></div>
   <div class="fields">
    <label>HP<input type="number" id="t-hp" min="0"></label><label>Макс. HP<input type="number" id="t-max" min="0"></label><label>Розмір<input type="number" id="t-size" min="1" max="3"></label>
    <label>Огляд<input type="number" id="t-sight" min="0" max="30"></label><label>Світло<input type="number" id="t-light" min="0" max="20"></label><label>Темнозір<input type="number" id="t-dark" min="0" max="30"></label>
@@ -181,6 +185,9 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 </div>
 
 <input type="file" id="picfile" accept="image/*" hidden>
+<input type="file" id="lssfile" accept=".pdf,.json,.txt,application/pdf,application/json,text/plain" hidden>
+<div id="sheetm" hidden><div class="card"><h2 id="sheett"></h2><div id="sheetx"></div>
+<div class="row"><button id="sheetup" class="pri">📄 Завантажити лист (LSS)</button><button id="sheetno">Закрити</button></div></div></div>
 <div id="crop" hidden>
 <div>Посуньте й збільште картинку</div>
 <canvas id="cropc" width="288" height="288"></canvas>
@@ -286,6 +293,7 @@ function viewFor(p){
     if((t.hidden&&!own)||!(here||t.kind==='pc'&&!S.opt.own||own))continue;
     tokens[id]={name:t.name,kind:t.kind,color:t.color,img:t.img,x:t.x,y:t.y,size:t.size,owner:t.owner};
     if(t.kind==='pc'){tokens[id].hp=t.hp;tokens[id].max=t.max}
+    if(own&&t.stat)tokens[id].stat=t.stat;
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
   return{t:'view',bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
@@ -355,9 +363,9 @@ function spawnHero(id){
   if(Object.values(S.tokens).some(t=>t.owner===id)){p.made=true;return false}
   // a hero the DM prepared under the same name is simply handed over
   const ready=Object.values(S.tokens).find(t=>t.kind==='pc'&&!t.owner&&t.name.toLowerCase()===h.name.toLowerCase());
-  if(ready){ready.owner=id;if(h.pic&&!ready.img)ready.img=h.pic;p.made=true;return true}
+  if(ready){ready.owner=id;if(h.pic&&!ready.img)ready.img=h.pic;if(h.stat&&!ready.stat)ready.stat=h.stat;p.made=true;return true}
   const at=spawnCell();if(!at)return false;
-  S.tokens[uid('t')]={...newToken('pc'),name:h.name,img:h.pic,hp:h.hp,max:h.hp,dark:h.dark?12:0,...at,owner:id};p.made=true;return true;
+  S.tokens[uid('t')]={...newToken('pc'),name:h.name,img:h.pic,hp:h.hp,max:h.hp,dark:h.dark?12:0,stat:h.stat,...at,owner:id};p.made=true;return true;
 }
 // once per player: a hero the DM deleted must not come back by itself
 const spawnPending=()=>Object.keys(S.players).filter(id=>!S.players[id].made).map(spawnHero).some(Boolean);
@@ -435,6 +443,155 @@ cc.addEventListener('pointermove',e=>{
 cc.addEventListener('wheel',e=>{e.preventDefault();if(crop){const p=cpos(e);zoomCrop(crop.s*Math.exp(-e.deltaY*.0015),p.x,p.y)}},{passive:false});
 $('picfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&onPic)shrink(f,onPic)};
 
+// ---------- character sheets from LSS (longstoryshort.app, "export to JSON") ----------
+const okStat=s=>typeof s==='string'&&s.length>0&&s.length<=4500;
+const un=x=>x&&typeof x==='object'&&!Array.isArray(x)&&'value' in x?x.value:x;
+const num=x=>{x=un(x);if(x===null||x===undefined||x==='')return null;const n=parseFloat(String(x).replace(',','.'));return Number.isFinite(n)?n:null};
+const sgn=n=>(n>=0?'+':'')+n;
+const txt=x=>{x=un(x);return x==null||typeof x==='object'?'':String(x).trim()};
+// rich text (ProseMirror-like tree) to plain text
+function docText(n){
+  if(n==null)return'';
+  if(typeof n==='string')return n;
+  if(Array.isArray(n))return n.map(docText).join('');
+  if(typeof n!=='object')return'';
+  if(typeof n.text==='string')return n.text;
+  const inner=docText(n.content||n.data||n.value);
+  return /^(paragraph|heading|listItem|bulletList|orderedList)$/.test(n.type)?inner+'\n':inner;
+}
+const STATS=[['str','СИЛ'],['dex','СПР'],['con','СТА'],['int','ІНТ'],['wis','МДР'],['cha','ХАР']];
+const SKUK={acrobatics:'Акробатика',investigation:'Аналіз',athletics:'Атлетика',perception:'Сприйняття',survival:'Виживання',performance:'Виступ',intimidation:'Залякування',history:'Історія','sleight-of-hand':'Спритність рук',arcana:'Магія',medicine:'Медицина',deception:'Обман',nature:'Природа',insight:'Проникливість',religion:'Релігія',stealth:'Скритність',persuasion:'Переконання','animal-handling':'Поводження з тваринами'};
+const TEXTSEC=[['attacks','Атаки та заклинання'],['features','Здібності'],['traits','Риси'],['prof','Володіння та мови'],['equipment','Спорядження']];
+function parseLSS(raw){
+  let d=JSON.parse(raw);
+  if(d&&typeof d.data==='string')d=JSON.parse(d.data);
+  else if(d&&d.data&&typeof d.data==='object'&&!d.stats)d=d.data;
+  if(!d||typeof d!=='object'||(!d.stats&&!d.vitality))throw new Error('format');
+  const info=d.info||{},vit=d.vitality||{},stats=d.stats||{};
+  const name=txt(d.name),lvl=num(info.level),race=txt(info.race),cls=txt(info.charClass),sub=txt(info.charSubclass);
+  const hp=num(vit['hp-max']),ac=num(vit.ac),speed=num(vit.speed);
+  const prof=num(d.proficiency)??(lvl?2+Math.floor((lvl-1)/4):2);
+  const mod={};
+  STATS.forEach(([k])=>{const q=stats[k]||{},sc=num(q.score);mod[k]=num(q.modifier)??(sc==null?0:Math.floor((sc-10)/2))});
+  const out=[];
+  out.push([name||'Персонаж',race,[cls+(sub?' ('+sub+')':''),lvl?lvl+' рів.':''].filter(Boolean).join(' ')].filter(Boolean).join(' · '));
+  out.push([ac!=null&&'КЗ '+ac,hp!=null&&'HP '+hp,speed!=null&&'Швидкість: '+speed,'Майстерність '+sgn(prof)].filter(Boolean).join(' · '));
+  out.push(STATS.map(([k,l])=>{const sc=num((stats[k]||{}).score);return l+' '+(sc==null?'?':sc)+' ('+sgn(mod[k])+')'}).join(' · '));
+  const sv=STATS.filter(([k])=>d.saves&&d.saves[k]&&d.saves[k].isProf).map(([k,l])=>l+' '+sgn(mod[k]+prof));
+  if(sv.length)out.push('Ряткидки: '+sv.join(', '));
+  const sk=Object.entries(d.skills||{}).filter(([,q])=>q&&q.isProf).map(([k,q])=>{
+    const key=String(q.name||k).toLowerCase().replace(/[\s_]+/g,'-'),b=mod[q.baseStat];
+    return (SKUK[key]||txt(q.label)||key)+(b==null?'':' '+sgn(b+prof*(q.expertise||q.isProf===2?2:1)));
+  });
+  if(sk.length)out.push('Навички: '+sk.join(', '));
+  const wp=(Array.isArray(d.weaponsList)?d.weaponsList:[]).map(w=>{
+    if(!w||!txt(w.name))return'';
+    let m=txt(w.mod);if(/^\d/.test(m))m='+'+m;
+    return '• '+txt(w.name)+(m?': '+m:'')+(txt(w.dmg)?', '+txt(w.dmg):'');
+  }).filter(Boolean);
+  if(wp.length)out.push('','АТАКИ',...wp);
+  const T=d.text||{};
+  TEXTSEC.forEach(([k,l])=>{const t=docText(un(T[k])).replace(/\n{3,}/g,'\n\n').trim();if(t)out.push('',l.toUpperCase(),t.slice(0,900))});
+  let stat=out.join('\n');if(stat.length>4000)stat=stat.slice(0,3990)+'…';
+  return{name:name.slice(0,14),hp:hp?clamp(Math.round(hp),1,999):0,dark:/т[её]мн\S*\s+зрени|darkvision|темнозір/i.test(raw),stat};
+}
+// ---------- PDF-лист LSS ----------
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfLib=null;
+function loadPdfJs(){
+  return pdfLib||(pdfLib=new Promise((ok,no)=>{
+    const s=document.createElement('script');s.src=PDFJS+'pdf.min.js';
+    s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok(pdfjsLib)};
+    s.onerror=()=>{pdfLib=null;s.remove();no(new Error('net'))};document.head.appendChild(s);
+  }));
+}
+// позначені ромбики (володіння бронею та зброєю) видно лише на картинці сторінки
+async function pdfMarks(page,items){
+  try{
+    const v=page.getViewport({scale:3}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;
+    const g=c.getContext('2d',{willReadFrequently:true});await page.render({canvasContext:g,viewport:v}).promise;
+    const k=v.width/595.92,L={'Лёгкие':'легкі обладунки','Средние':'середні обладунки','Тяжёлые':'важкі обладунки','Щит':'щити','Простое':'проста зброя','Воинское':'бойова зброя','Другое':'інша зброя'};
+    return items.filter(i=>L[i.s]&&i.x<232&&i.y>615&&i.y<645).filter(i=>{
+      const d=g.getImageData(Math.round((i.x-6.5)*k),Math.round((i.y-3)*k),1,1).data;return d[0]+d[1]+d[2]<450;
+    }).map(i=>L[i.s]);
+  }catch(e){return[]}
+}
+async function parsePDF(buf){
+  const lib=await loadPdfJs(),doc=await lib.getDocument({data:buf}).promise,page=await doc.getPage(1);
+  const box=page.getViewport({scale:1}),k=595.92/box.width;
+  const items=(await page.getTextContent()).items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4]*k,y:(box.height-i.transform[5])*k,w:i.width*k}));
+  if(!items.some(i=>i.s.includes('Long Story Short')))throw new Error('format');
+  const lines=(x0,x1,y0,y1)=>{
+    const rows=[];
+    items.filter(i=>i.x>=x0&&i.x<x1&&i.y>y0&&i.y<y1).sort((a,b)=>a.y-b.y).forEach(i=>{
+      const r=rows[rows.length-1];if(r&&i.y-r.y<4)r.a.push(i);else rows.push({y:i.y,a:[i]});
+    });
+    return rows.map(r=>r.a.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' '));
+  };
+  const one=(x0,x1,y0,y1)=>lines(x0,x1,y0,y1).join(' ').trim();
+  const int=s=>{const m=String(s).replace(/−/g,'-').match(/[+-]?\d+/);return m?+m[0]:null};
+  const cap=s=>/^(ПРЕДЫСТОРИЯ|КЛАСС|ВИД|ПОДКЛАСС)$/.test(s)?'':s;
+  const name=one(30,230,30,48),race=cap(one(30,140,82,92)),cls=cap(one(140,230,82,92));
+  const lvl=int(one(240,310,40,70)),ac=int(one(295,350,55,95)),hp=int(one(408,465,75,100));
+  const speed=one(308,382,152,180),passive=int(one(385,455,152,180)),prof=int(one(40,130,150,182));
+  const mod={},abil=[],saves=[],skills=[];
+  const RU=['СИЛА','ЛОВКОСТЬ','ТЕЛОСЛОЖЕНИЕ','ИНТЕЛЛЕКТ','МУДРОСТЬ','ХАРИЗМА'];
+  const UK={'Атлетика':'Атлетика','Акробатика':'Акробатика','Ловкость рук':'Спритність рук','Скрытность':'Скритність','Анализ':'Аналіз','История':'Історія','Магия':'Магія','Природа':'Природа','Религия':'Релігія','Восприятие':'Сприйняття','Выживание':'Виживання','Медицина':'Медицина','Проницательность':'Проникливість','животными':'Поводження з тваринами','Выступление':'Виступ','Запугивание':'Залякування','Обман':'Обман','Убеждение':'Переконання'};
+  STATS.forEach(([key,label],n)=>{
+    const h=items.find(i=>i.s===RU[n]&&i.x<232);if(!h)throw new Error('format');
+    const cx=h.x+h.w/2,nums=items.filter(i=>Math.abs(i.x+i.w/2-cx)<45&&i.y>h.y+10&&i.y<h.y+42&&/^[+\-−]?\d+$/.test(i.s));
+    const m=nums.find(i=>/^[+\-−]/.test(i.s)),sc=nums.find(i=>i!==m);
+    mod[key]=m?int(m.s):0;abil.push(label+' '+(sc?sc.s:'?')+' ('+sgn(mod[key])+')');
+    // рядки під характеристикою: бонус, більший за модифікатор, означає володіння
+    const col=h.x<130?[35,130]:[135,232],next=items.filter(i=>(RU.includes(i.s)||i.s==='ИСТОЩЕНИЕ'||i.s.startsWith('ГЕРОИЧ'))&&i.x>=col[0]&&i.x<col[1]&&i.y>h.y+5).map(i=>i.y);
+    let num0=null;
+    lines(col[0],col[1],h.y+42,Math.min(h.y+150,...next.map(y=>y-4))).forEach(row=>{
+      const m2=row.match(/^([+\-−]\s?\d+)\s*(.*)$/),v=m2?int(m2[1].replace(/\s/g,'')):num0,t=m2?m2[2]:row;
+      if(m2)num0=v;
+      if(v==null||v<=mod[key])return;
+      if(t.includes('Спасбросок')){saves.push(label+' '+sgn(v));return}
+      const s=Object.keys(UK).find(r=>t.includes(r));if(s){skills.push(UK[s]+' '+sgn(v));num0=null}
+    });
+  });
+  const out=[[name||'Персонаж',race,[cls,lvl?lvl+' рів.':''].filter(Boolean).join(' ')].filter(Boolean).join(' · ')];
+  out.push([ac!=null&&'КЗ '+ac,hp!=null&&'HP '+hp,speed&&'Швидкість: '+speed,prof!=null&&'Майстерність '+sgn(prof),passive!=null&&'Пас. сприйняття '+passive].filter(Boolean).join(' · '));
+  out.push(abil.join(' · '));
+  if(saves.length)out.push('Ряткидки: '+saves.join(', '));
+  if(skills.length)out.push('Навички: '+skills.join(', '));
+  const sec=(title,rows)=>{const t=rows.filter(r=>!/^(ВЛАДЕНИЕ ИНСТРУМЕНТАМИ|УМЕНИЯ И СПОСОБНОСТИ|ЧЕРТЫ|АТАКИ И)/.test(r)).join('\n').trim();if(t)out.push('',title,t.slice(0,900))};
+  sec('ЗБРОЯ ТА ЗАМОВЛЯННЯ',lines(235,565,215,238).filter(r=>!/^-?\d$/.test(r)&&!/Сложность/.test(r)));
+  sec('АТАКИ ТА ЗАКЛИНАННЯ',lines(235,405,581,815));
+  const marks=await pdfMarks(page,items);
+  sec('ВОЛОДІННЯ ТА МОВИ',[...(marks.length?[marks.join(', ')]:[]),...lines(30,232,647,815)]);
+  sec('ЗДІБНОСТІ ТА ВМІННЯ',[...lines(235,398,248,550),...lines(398,565,248,550)]);
+  sec('РИСИ',lines(405,565,581,815));
+  let stat=out.join('\n');if(stat.length>4000)stat=stat.slice(0,3990)+'…';
+  doc.destroy();
+  return{name:name.slice(0,14),hp:hp?clamp(hp,1,999):0,dark:/т[её]мн\S*\s+зрени|darkvision|темнозір/i.test(items.map(i=>i.s).join(' ')),stat};
+}
+let onLss=null;
+function pickLSS(done){onLss=done;$('lssfile').click()}
+$('lssfile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!onLss)return;
+  let r=null;
+  let net=false;
+  try{
+    if(f.size>8e6)throw 0;
+    r=/\.pdf$/i.test(f.name)||f.type==='application/pdf'?await parsePDF(await f.arrayBuffer()):parseLSS(await f.text());
+  }catch(err){net=err&&err.message==='net'}
+  if(!r){const m=net?'Не вдалося завантажити читач PDF. Перевірте інтернет.':'Це не схоже на лист LSS (PDF або JSON)';toast(m);if(!$('start').hidden)$('serr').textContent=m;if(!$('sheetm').hidden)$('sheetx').textContent=m;return}
+  onLss(r);
+};
+function openSheet(){
+  const t=scene&&scene.tokens[sel];if(!t||isDM)return;
+  $('sheett').textContent=t.name;
+  $('sheetx').textContent=t.stat||'Листа ще немає. Завантажте PDF або JSON, експортований з LSS.';
+  $('sheetm').hidden=false;
+}
+$('sheetb').onclick=openSheet;
+$('sheetno').onclick=()=>$('sheetm').hidden=true;
+$('sheetup').onclick=()=>{const id=sel;pickLSS(r=>{send('/up',{t:'sheet',pid,id,stat:r.stat});$('sheetx').textContent='Лист надіслано майстру…'})};
+
 // ---------- network ----------
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081'];
 let mq=null,T='',pubT=null;
@@ -456,14 +613,20 @@ function onPlayer(m){
   if(m.t==='join'){
     const name=String(m.name||'Гравець').slice(0,14),changed=!S.players[m.pid]||S.players[m.pid].name!==name;
     const old=S.players[m.pid]||{},cn=String(m.hero&&m.hero.name||'').trim().slice(0,14);
-    S.players[m.pid]={name,made:old.made,hero:cn?{name:cn,hp:clamp(Math.round(+m.hero.hp)||10,1,999),dark:!!m.hero.dark,pic:okPic(m.hero.pic)?addPic(m.hero.pic):old.hero&&old.hero.pic}:old.hero};seenAt[m.pid]=Date.now();
+    const stat=okStat(m.hero&&m.hero.stat)?m.hero.stat:old.hero&&old.hero.stat;
+    S.players[m.pid]={name,made:old.made,hero:cn?{name:cn,hp:clamp(Math.round(+m.hero.hp)||10,1,999),dark:!!m.hero.dark,pic:okPic(m.hero.pic)?addPic(m.hero.pic):old.hero&&old.hero.pic,stat}:old.hero};seenAt[m.pid]=Date.now();
     if(!old.made&&spawnHero(m.pid)){toast(S.players[m.pid].hero.name+' приєднується');commit();return}
-    if(changed){commit();if(!old.name&&cn&&!old.made)toast('Поставте прапорець «Старт героїв», щоб зʼявився '+cn)}
+    let upd=false;if(stat)Object.values(S.tokens).forEach(t=>{if(t.owner===m.pid&&!t.stat){t.stat=stat;upd=true}});
+    if(changed||upd){commit();if(changed&&!old.name&&cn&&!old.made)toast('Поставте прапорець «Старт героїв», щоб зʼявився '+cn)}
     pubTo(m.pid);ui();return;
   }
   if(!S.players[m.pid]||paused)return;
   seenAt[m.pid]=Date.now();
   if(m.t==='need'&&Object.hasOwn(S.images,m.id))send('/dn/'+m.pid,{t:'img',id:m.id,data:S.images[m.id]});
+  if(m.t==='sheet'&&okStat(m.stat)){
+    const t=S.tokens[m.id];if(!t||t.owner!==m.pid)return;
+    t.stat=m.stat;if(S.players[m.pid].hero)S.players[m.pid].hero.stat=m.stat;commit();
+  }
   if(m.t==='pic'&&okPic(m.data)){
     const t=S.tokens[m.id];if(!t||t.owner!==m.pid)return;
     t.img=addPic(m.data);if(S.players[m.pid].hero)S.players[m.pid].hero.pic=t.img;commit();
@@ -512,7 +675,7 @@ function startPlayer(cd,name,hero){
   let i=0,found=false,timer=null;
   // the picture is sent only until the DM has answered
   let delivered=false;
-  const hi=()=>send('/up',{t:'join',pid,name,hero:delivered?{...hero,pic:undefined}:hero});
+  const hi=()=>send('/up',{t:'join',pid,name,hero:delivered?{...hero,pic:undefined,stat:undefined}:hero});
   // the DM may be on any of the servers, so try them until somebody answers
   (function next(){
     const url=BROKERS[i%BROKERS.length];i++;net('Шукаємо майстра…');
@@ -525,7 +688,7 @@ function startPlayer(cd,name,hero){
         if(!m||mq!==c)return;
         found=true;clearTimeout(timer);net('Підключено до гри '+code);
         if(m.t==='img'&&okImg(m.data)){got[m.id]=m.data;redraw()}
-        if(m.t==='view'){delivered=true;view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true}
+        if(m.t==='view'){delivered=true;view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet()}
         if(m.t==='wait')net('Майстер готує карту…');
         if(m.t==='msg')toast(m.text);
       });
@@ -562,6 +725,7 @@ function useDoor(k){
 }
 function label(){
   $('pic').hidden=isDM||!(view&&view.mine.includes(sel));
+  $('sheetb').hidden=$('pic').hidden;
   const dr=doorNear();$('door').hidden=!dr;if(dr)$('door').textContent=dr.open?'🚪 Зачинити':'🚪 Відчинити';
   if(!scene){$('selname').textContent='';return}
   const t=scene.tokens[sel],names=isDM?null:scene.names;
@@ -925,6 +1089,7 @@ cv.addEventListener('pointercancel',e=>finish(e,true));
 cv.addEventListener('wheel',e=>{e.preventDefault();const b=cv.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-b.left,e.clientY-b.top)},{passive:false});
 new ResizeObserver(()=>redraw()).observe($('stage'));
 addEventListener('keydown',e=>{
+  if(!$('sheetm').hidden){if(e.key==='Escape')$('sheetm').hidden=true;return}
   if(crop){if(e.key==='Escape')closeCrop();return}
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$('app').hidden)return;
   const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -1063,6 +1228,11 @@ const LIM={hp:[0,9999],max:[0,9999],size:[1,3],sight:[0,30],light:[0,20],dark:[0
 TF.forEach(k=>$('t-'+k).onchange=e=>{const t=S.tokens[sel];if(!t)return;let v=e.target.value;if(LIM[k])v=clamp(Math.round(+v)||0,...LIM[k]);else v=v.slice(0,14);t[k]=v;commit()});
 $('t-pic').onclick=()=>{const id=sel;pickPic(data=>{const t=S.tokens[id];if(t){t.img=addPic(data);commit()}})};
 $('t-nopic').onclick=()=>{const t=S.tokens[sel];if(t){delete t.img;commit()}};
+$('t-lss').onclick=()=>{const id=sel;pickLSS(r=>{
+  const t=S.tokens[id];if(!t)return;
+  if(r.name)t.name=r.name;if(r.hp){t.hp=r.hp;t.max=r.hp}if(r.dark)t.dark=Math.max(t.dark,12);
+  t.stat=r.stat;commit();toast('Лист завантажено');
+})};
 $('t-hidden').onchange=e=>{const t=S.tokens[sel];if(t){t.hidden=e.target.checked;commit()}};
 $('t-owner').onchange=e=>{const t=S.tokens[sel];if(t){t.owner=e.target.value;e.target.blur();commit()}};
 $('addpc').onclick=()=>addToken('pc');$('addmo').onclick=()=>addToken('mo');$('addnpc').onclick=()=>addToken('npc');
@@ -1124,6 +1294,13 @@ $('pname').value=ls.get('name')||'';
 try{const h=JSON.parse(ls.get('hero'))||{};$('cname').value=h.name||'';$('chp').value=h.hp||'';$('cdark').checked=!!h.dark}catch(e){}
 function showPic(){const d=ls.get('pic');if(okPic(d)){$('cpicview').src=d;$('cpicview').hidden=false}}
 $('cpicbtn').onclick=()=>pickPic(d=>{ls.set('pic',d);showPic()});
+function lssInfo(){const v=ls.get('stat');$('lssno').hidden=!okStat(v);$('lssinfo').textContent=okStat(v)?'✓ Лист завантажено: '+v.split('\n')[0].slice(0,60):''}
+$('lssbtn').onclick=()=>pickLSS(r=>{
+  if(r.name)$('cname').value=r.name;if(r.hp)$('chp').value=r.hp;$('cdark').checked=r.dark;
+  ls.set('stat',r.stat);lssInfo();$('serr').textContent=r.dark?'У листі знайдено темний зір. Перевірте прапорець.':'';
+});
+$('lssno').onclick=()=>{ls.set('stat','');lssInfo()};
+lssInfo();
 showPic();
 const saved=ls.get('dg2')||ls.get('dg');
 if(saved&&!qr)$('resume').hidden=false;
@@ -1135,6 +1312,7 @@ $('jn').onclick=()=>{
   if(!c||!n||!hero.name||!(hero.hp>0)){$('serr').textContent='Заповніть код, своє імʼя, імʼя персонажа та HP';return}
   ls.set('name',n);ls.set('hero',JSON.stringify(hero));
   if(okPic(ls.get('pic')))hero.pic=ls.get('pic');
+  if(okStat(ls.get('stat')))hero.stat=ls.get('stat');
   startPlayer(c,n,hero);
 };
 </script>
