@@ -852,7 +852,7 @@ function startHost(resume){
     try{const raw=ls.get('dg2')||ls.get('dg');ok=loadState(JSON.parse(raw))}catch(e){}
     if(!ok){$('serr').textContent='Не вдалося прочитати збережену гру';isDM=false;return}
   }
-  code=ls.get('code')||rndCode();ls.set('code',code);T='dndfog/v1/'+code;
+  if(resume)code=ls.get('code')||rndCode();else{const previous=ls.get('code');do{code=rndCode()}while(code===previous)}ls.set('code',code);T='dndfog/v1/'+code;
   showApp();commit(false);
   $('bigcode').textContent=code;$('link').value=location.href.split('?')[0].split('#')[0]+'?r='+code;
   let i=0;
