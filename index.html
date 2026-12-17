@@ -299,7 +299,7 @@ function viewFor(p){
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
   const il=iniList(),init=il&&il.filter(r=>tokens[r.id]);
-  return{t:'view',init,bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
+  return{t:'view',init,turn:turnInfo(),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
     labels:S.labels.filter(l=>!l.secret&&seen(l.x,l.y)),mine:Object.keys(S.tokens).filter(id=>p&&S.tokens[id].owner===p)};
 }
 // walking distance without crossing walls, closed doors or solid props
@@ -590,6 +590,38 @@ function iniList(){
   return I.ids.filter(id=>S.tokens[id]).map(id=>({id,name:S.tokens[id].name,owner:S.tokens[id].owner,...I.rolls[id]}))
     .sort((a,b)=>(b.total??-99)-(a.total??-99)||(b.mod||0)-(a.mod||0));
 }
+// ---------- ходи і рух (1 клітинка = 5 фт) ----------
+const speedOf=t=>{const m=/Швидкість:\s*(\d+)/i.exec(t.stat||'');return m?+m[1]:30};
+function turnInfo(){
+  const I=S.init,l=iniList();if(!l||!l.length)return null;
+  let id=l.some(r=>r.id===I.turn)?I.turn:null;
+  if(!id&&l.every(r=>r.total!=null))id=l[0].id;
+  if(!id)return null;
+  const speed=speedOf(S.tokens[id]),max=speed*(I.dash?2:1),used=I.used||0;
+  return{id,used,max,left:Math.max(0,max-used),dash:!!I.dash};
+}
+function remStep(){ // запамʼятати стан перед дією
+  const I=S.init,h=I.hist||(I.hist=[]),pos={};
+  I.ids.forEach(id=>{const t=S.tokens[id];if(t)pos[id]=[t.x,t.y]});
+  h.push({turn:I.turn,used:I.used||0,dash:!!I.dash,pos});if(h.length>40)h.shift();
+}
+function doDash(){const n=turnInfo();if(!n||n.dash)return;remStep();S.init.turn=n.id;S.init.dash=true;commit()}
+function nextTurn(){
+  const n=turnInfo();if(!n)return;const l=iniList(),I=S.init;remStep();
+  I.turn=l[(l.findIndex(r=>r.id===n.id)+1)%l.length].id;I.used=0;I.dash=false;commit();
+}
+function backStep(){
+  const I=S.init,p=I&&I.hist&&I.hist.pop();if(!p)return;
+  I.turn=p.turn;I.used=p.used;I.dash=p.dash;
+  Object.entries(p.pos).forEach(([id,[x,y]])=>{const t=S.tokens[id];if(t){t.x=x;t.y=y}});
+  commit();
+}
+// рух майстра теж рахується, але не обмежується
+function countDM(id,t,c){
+  const n=turnInfo();if(!S.init||!S.init.ids.includes(id))return;
+  remStep();
+  if(n&&n.id===id){const w=path(S,t,c);S.init.turn=id;S.init.used=n.used+5*(w?w.length-1:Math.max(Math.abs(c.x-t.x),Math.abs(c.y-t.y)))}
+}
 function iniUI(){
   const box=$('ini');box.innerHTML='';
   const el=(tag,text,parent,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e};
@@ -616,13 +648,25 @@ function iniUI(){
     return;
   }
   const c=el('div','',box,'card');el('b','Ініціатива',c);
+  const tn=isDM?turnInfo():view.turn;
   list.forEach((r,n)=>{
-    el('div',r.total==null?r.name+': ще не кинув':(n+1)+'. '+r.name+': '+r.total+' (к20 '+r.d+' '+(r.mod<0?'−':'+')+' '+Math.abs(r.mod)+')',c);
+    const line=el('div',(tn&&tn.id===r.id?'▶ ':'')+(r.total==null?r.name+': ще не кинув':(n+1)+'. '+r.name+': '+r.total+' (к20 '+r.d+' '+(r.mod<0?'−':'+')+' '+Math.abs(r.mod)+')'),c);
+    if(tn&&tn.id===r.id)line.style.fontWeight='700';
     if(r.total==null&&!isDM&&view.mine.includes(r.id)){
       const b=btn('🎲 Кинути к20',c,()=>{b.disabled=true;b.textContent='Кидаємо…';send('/up',{t:'init',pid,id:r.id});setTimeout(()=>{b.disabled=false;b.textContent='🎲 Кинути к20'},4000)},'pri');
     }
     if(r.total==null&&isDM)btn('Кинути за нього',c,()=>{rollInit(r.id);commit()});
   });
+  if(tn){
+    const own=!isDM&&view.mine.includes(tn.id);
+    el('div',(own?'Ваш хід. ':'')+'Лишилось '+tn.left+' з '+tn.max+' фт',c);
+    if(isDM||own){
+      const act=(a,fn)=>isDM?fn():send('/up',{t:a,pid,id:tn.id});
+      btn(tn.dash?'⚡ Ривок використано':'⚡ Ривок',c,()=>act('dash',doDash)).disabled=tn.dash;
+      btn(isDM?'Наступний хід ▶':'Закінчити хід',c,()=>act('end',nextTurn),'pri');
+    }
+  }else el('div','Ходи почнуться, коли всі кинуть к20',c);
+  if(isDM){const b=btn('↩ Повернути попереднє',c,backStep);b.disabled=!(S.init.hist||[]).length}
   if(isDM)btn('Завершити ініціативу',c,()=>{S.init=null;commit()});
 }
 function pickLSS(done){onLss=done;$('lssfile').click()}
@@ -679,6 +723,11 @@ function onPlayer(m){
   seenAt[m.pid]=Date.now();
   if(m.t==='need'&&Object.hasOwn(S.images,m.id))send('/dn/'+m.pid,{t:'img',id:m.id,data:S.images[m.id]});
   if(m.t==='init'){const t=S.tokens[m.id];if(t&&t.owner===m.pid){rollInit(m.id);commit()}return}
+  if(m.t==='dash'||m.t==='end'){
+    const t=S.tokens[m.id],n=turnInfo();
+    if(t&&t.owner===m.pid&&n&&n.id===m.id)m.t==='dash'?doDash():nextTurn();
+    return;
+  }
   if(m.t==='sheet'&&okStat(m.stat)){
     const t=S.tokens[m.id];if(!t||t.owner!==m.pid)return;
     t.stat=m.stat;if(S.players[m.pid].hero)S.players[m.pid].hero.stat=m.stat;commit();
@@ -692,6 +741,13 @@ function onPlayer(m){
     if(!t||t.owner!==m.pid||!floor(S,to.x,to.y))return;
     const way=path(S,t,to);
     if(!way){send('/dn/'+m.pid,{t:'msg',text:'Туди не пройти'});return}
+    if(way.length<2)return;
+    if(S.init&&S.init.ids.includes(m.id)){
+      const n=turnInfo(),cost=5*(way.length-1),no=text=>send('/dn/'+m.pid,{t:'msg',text});
+      if(!n||n.id!==m.id){no('Зараз не ваш хід');return}
+      if(cost>n.left){no('Замало руху: треба '+cost+' фт, є '+n.left);return}
+      remStep();S.init.turn=m.id;S.init.used=n.used+cost;
+    }
     way.slice(1,-1).forEach(c=>{t.x=c.x;t.y=c.y;remember()}); // reveal along the way
     t.x=to.x;t.y=to.y;commit();
   }
@@ -1026,8 +1082,10 @@ function moveToken(id,c,free){
     const t=S.tokens[id];if(!t||(t.x===c.x&&t.y===c.y))return;
     if(!free){
       const way=path(S,t,c);if(!way){toast('Туди не пройти');return}
+      countDM(id,t,c);
       way.slice(1,-1).forEach(q=>{t.x=q.x;t.y=q.y;remember()});
     }
+    else countDM(id,t,c);
     t.x=c.x;t.y=c.y;commit();
   }
   else if(view&&view.mine.includes(id))send('/up',{t:'mv',pid,id,x:c.x,y:c.y});
