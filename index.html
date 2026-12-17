@@ -33,6 +33,11 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #ini>*{pointer-events:auto}#ini .card{width:100%;margin:0;padding:10px;display:flex;flex-direction:column;gap:6px}#ini label{display:flex;gap:8px;align-items:center}
 #door{position:absolute;right:12px;top:12px;padding:10px 16px;box-shadow:0 3px 12px #000a}
 #toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
+#combatlog{position:absolute;right:12px;bottom:12px;width:min(340px,calc(100% - 24px));max-height:42%;overflow:hidden;z-index:3;background:#1f1a12ed;border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px #0008}
+#combatlog summary{padding:8px 11px;cursor:pointer;font-weight:600;list-style:none}#combatlog summary::-webkit-details-marker{display:none}
+#combatentries{max-height:min(260px,32vh);overflow:auto;padding:0 10px 8px;display:flex;flex-direction:column;gap:5px}
+.combat-entry{font-size:12px;line-height:1.35;padding:6px 8px;background:var(--card);border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:520px){#combatlog{bottom:8px;right:8px;width:min(300px,calc(100% - 16px));max-height:34%}#combatentries{max-height:22vh}}
 #side{grid-area:side;display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);min-height:0;max-height:42vh}
 .tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line)}.tabs button{flex:1;padding:6px 2px}
 .panel{padding:10px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
@@ -98,7 +103,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #ffd9a8;outline-off
 
 <div id="app" hidden>
 <div class="top"><b>Підземелля</b><span class="badge" id="role"></span><span id="net"></span><span class="sp"></span><button id="pause" hidden>⏸ Пауза</button><button id="invite" class="pri" hidden>Запросити</button></div>
-<div id="stage"><div id="ini"></div><canvas id="c"></canvas><div id="toast" hidden></div><button id="door" class="pri" hidden></button></div>
+<div id="stage"><div id="ini"></div><canvas id="c"></canvas><div id="toast" hidden></div><details id="combatlog"><summary>⚔ Журнал бою</summary><div id="combatentries"><div class="lbl">Подій ще немає</div></div></details><button id="door" class="pri" hidden></button></div>
 <div class="dock">
 <button data-d="-1,0">←</button><button data-d="0,-1">↑</button><button data-d="0,1">↓</button><button data-d="1,0">→</button>
 <span id="selname"></span>
@@ -218,6 +223,8 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 pid=ls.get('pid')||Math.random().toString(36).slice(2,10);ls.set('pid',pid);
 const net=t=>$('net').textContent=t;
 let toastT;const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,2200)};
+function refreshCombatLog(){const box=$('combatentries');if(!box)return;const rows=(isDM?S.combatLog:view&&view.combatLog)||[];box.replaceChildren();if(!rows.length){const empty=document.createElement('div');empty.className='lbl';empty.textContent='Подій ще немає';box.appendChild(empty);return}rows.slice().reverse().forEach(row=>{const e=document.createElement('div');e.className='combat-entry';e.textContent=row.text||String(row);box.appendChild(e)})}
+function logCombat(text){S.combatLog=S.combatLog||[];S.combatLog.push({at:Date.now(),text});if(S.combatLog.length>40)S.combatLog.splice(0,S.combatLog.length-40);commit(false)}
 const rndCode=()=>Math.random().toString(36).replace(/[^a-z0-9]/g,'').slice(0,6).toUpperCase().padEnd(6,'X');
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -300,7 +307,7 @@ function viewFor(p){
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
   const il=iniList(),init=il&&il.filter(r=>tokens[r.id]);
-  return{t:'view',init,turn:turnInfo(),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
+  return{t:'view',init,turn:turnInfo(),combatLog:(S.combatLog||[]).slice(-40),bg:S.bg,w:S.w,h:S.h,cells:cells.join(''),vis:vis.join(''),edges,objs,tokens,names,dark:S.opt.dark,doors:S.opt.doors,
     labels:S.labels.filter(l=>!l.secret&&seen(l.x,l.y)),mine:Object.keys(S.tokens).filter(id=>p&&S.tokens[id].owner===p)};
 }
 // walking distance without crossing walls, closed doors or solid props
@@ -665,7 +672,7 @@ function visibleInView(v,id){const t=v&&v.tokens&&v.tokens[id];if(!t||t.hidden)r
 function saveMod(stat,ability){const k=({Спритності:'СПР',Сили:'СИЛ',Статури:'СТА',Інтелекту:'ІНТ',Мудрості:'МДР',Харизми:'ХАР',Dexterity:'DEX',Strength:'STR',Constitution:'CON',Intelligence:'INT',Wisdom:'WIS',Charisma:'CHA'})[ability]||'СПР';const m=new RegExp('(?:^|\\s)'+k+'\\s+\\d+\\s*\\(\\s*([+\\-−]?\\d+)\\s*\\)','i').exec(stat||'');return m?+m[1].replace('−','-'):0;}
 function useTurnResource(id,key){const I=S.init,n=turnInfo();if(!I||!n||n.id!==id)return;I.spent=I.spent||{};I.spent[id]=I.spent[id]||{action:true,bonus:true,reaction:true};if(I.spent[id][key]===false)return;remStep();I.spent[id][key]=false;commit()}
 function areaTargets(from,to,w,visible,requireVisibility){const a=S.tokens[from],b=S.tokens[to],A=centers(a),B=centers(b),dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,r=w.areaFt/5;return Object.entries(S.tokens).filter(([id,t])=>{if(id===from||t.hidden||!attackTrace(from,id)||(requireVisibility&&!visibleToken(visible,id)))return false;const C=centers(t),vx=C.x-A.x,vy=C.y-A.y,d=Math.hypot(vx,vy);if(w.shape==='radius')return Math.hypot(C.x-B.x,C.y-B.y)<=r+(t.size||1)/2;if(w.shape==='line'){const along=(vx*dx+vy*dy)/len;return along>=0&&along<=r&&Math.abs(vx*dy-vy*dx)/len<=.75+(t.size||1)/2}return d<=r+(t.size||1)/2&&(vx*dx+vy*dy)/(d*len)>=.5}).map(([id])=>id)}
-function doAttack(from,i,to,attackerPid=''){const a=S.tokens[from],b=S.tokens[to],w=a&&attacksOf(a.stat)[i];if(!w||!b)return;const visibility=attackVisibility(from),n=turnInfo(),isTurn=S.init&&S.init.ids.includes(from)&&n&&n.id===from;if(S.init&&S.init.ids.includes(from)&&!isTurn){toast('Зараз не ваш хід');return}if(!visibility||b.hidden||!visibleToken(visibility,to)){const msg='Цілі не видно цій фішці';if(attackerPid)send('/dn/'+attackerPid,{t:'msg',text:msg});toast(msg);return}if(!attackTrace(from,to)){const msg='Атака не проходить крізь стіну або зачинені двері';if(attackerPid)send('/dn/'+attackerPid,{t:'msg',text:msg});toast(msg);return}if(w.range!=null){const A=centers(a),B=centers(b),gap=Math.max(Math.abs(A.x-B.x)-(a.size||1)/2-(b.size||1)/2,Math.abs(A.y-B.y)-(a.size||1)/2-(b.size||1)/2),dist=Math.max(1,Math.ceil(gap+1))*5;if(dist>w.range){toast('Ціль поза досяжністю: '+Math.ceil(dist)+' фт (максимум '+w.range+' фт)');return}}const key=w.cost||'action';if(isTurn&&n[key]===false){toast(key==='bonus'?'Додаткову дію вже використано':key==='reaction'?'Реакцію вже використано':'Дію вже використано');return}if(S.init&&S.init.ids.includes(from))remStep();if(isTurn){S.init.spent=S.init.spent||{};S.init.spent[from]=S.init.spent[from]||{action:true,bonus:true,reaction:true};S.init.spent[from][key]=false}const vis=visibility,ids=w.shape?areaTargets(from,to,w,vis,true):[to],results=[];for(const id of ids){const q=S.tokens[id];if(!q)continue;let land=false,crit=false,text=a.name+' → '+q.name+': '+w.name;if(w.save){const roll=rnd(20),mod=saveMod(q.stat,w.save.ability),ok=roll+mod>=w.save.dc;text+=', спаскидок '+roll+(mod<0?' − '+Math.abs(mod):' + '+mod)+' проти СК '+w.save.dc+(ok?' — успіх':' — провал');if(w.dmg){let v=rollDmg(w.dmg,false);if(ok)v=Math.floor(v/2);text+=', урон '+v+(ok?' (половина)':'');if(q.hp!=null)q.hp=Math.max(0,q.hp-v)}}else{if(w.hit!=null){const d=rnd(20),ac=/КЗ\s*(\d+)/.exec(q.stat||'');crit=d===20;text+=', кидок '+(d+w.hit);if(d===1)text+=' — промах';else if(crit||(ac&&d+w.hit>=+ac[1])){land=true;text+=crit?' — критичне влучання':' — влучання'}else text+=ac?' — промах':' (вирішує майстер)'}if(w.hit==null)text+=' (бонус влучання не знайдено, вирішує майстер)';if(w.dmg&&(land||w.hit==null||/вирішує/.test(text))){const v=rollDmg(w.dmg,crit);text+=', урон '+v;if(land&&q.hp!=null)q.hp=Math.max(0,q.hp-v)}}results.push(text)}const text=results.length?results.join('\n'):a.name+': у зоні немає цілей';toast(w.shape?'Область: '+ids.length+' цілей':text);Object.keys(S.players).filter(online).forEach(id=>send('/dn/'+id,{t:'msg',text}));commit()}
+function doAttack(from,i,to,attackerPid=''){const a=S.tokens[from],b=S.tokens[to],w=a&&attacksOf(a.stat)[i];if(!w||!b)return;const visibility=attackVisibility(from),n=turnInfo(),isTurn=S.init&&S.init.ids.includes(from)&&n&&n.id===from;if(S.init&&S.init.ids.includes(from)&&!isTurn){const msg='Зараз не ваш хід';toast(msg);logCombat(a.name+': '+msg);return}if(!visibility||b.hidden||!visibleToken(visibility,to)){const msg='Цілі не видно цій фішці';if(attackerPid)send('/dn/'+attackerPid,{t:'msg',text:msg});toast(msg);logCombat(a.name+' → '+b.name+': атака не вдалася — цілі не видно');return}if(!attackTrace(from,to)){const msg='Атака не проходить крізь стіну або зачинені двері';if(attackerPid)send('/dn/'+attackerPid,{t:'msg',text:msg});toast(msg);logCombat(a.name+' → '+b.name+': атака заблокована стіною або зачиненими дверима');return}if(w.range!=null){const A=centers(a),B=centers(b),gap=Math.max(Math.abs(A.x-B.x)-(a.size||1)/2-(b.size||1)/2,Math.abs(A.y-B.y)-(a.size||1)/2-(b.size||1)/2),dist=Math.max(1,Math.ceil(gap+1))*5;if(dist>w.range){const msg='Ціль поза досяжністю: '+Math.ceil(dist)+' фт (максимум '+w.range+' фт)';toast(msg);logCombat(a.name+' → '+b.name+': '+msg);return}}const key=w.cost||'action';if(isTurn&&n[key]===false){const msg=key==='bonus'?'Додаткову дію вже використано':key==='reaction'?'Реакцію вже використано':'Дію вже використано';toast(msg);logCombat(a.name+': '+msg);return}if(S.init&&S.init.ids.includes(from))remStep();if(isTurn){S.init.spent=S.init.spent||{};S.init.spent[from]=S.init.spent[from]||{action:true,bonus:true,reaction:true};S.init.spent[from][key]=false}const vis=visibility,ids=w.shape?areaTargets(from,to,w,vis,true):[to],results=[];for(const id of ids){const q=S.tokens[id];if(!q)continue;let land=false,crit=false,text=a.name+' → '+q.name+': '+w.name;if(w.save){const roll=rnd(20),mod=saveMod(q.stat,w.save.ability),ok=roll+mod>=w.save.dc;text+=', спаскидок '+roll+(mod<0?' − '+Math.abs(mod):' + '+mod)+' проти СК '+w.save.dc+(ok?' — успіх':' — провал');if(w.dmg){let v=rollDmg(w.dmg,false);if(ok)v=Math.floor(v/2);text+=', урон '+v+(ok?' (половина)':'');if(q.hp!=null)q.hp=Math.max(0,q.hp-v)}}else{if(w.hit!=null){const d=rnd(20),ac=/КЗ\s*(\d+)/.exec(q.stat||'');crit=d===20;text+=', кидок '+(d+w.hit);if(d===1)text+=' — промах';else if(crit||(ac&&d+w.hit>=+ac[1])){land=true;text+=crit?' — критичне влучання':' — влучання'}else text+=ac?' — промах':' (вирішує майстер)'}if(w.hit==null)text+=' (бонус влучання не знайдено, вирішує майстер)';if(w.dmg&&(land||w.hit==null||/вирішує/.test(text))){const v=rollDmg(w.dmg,crit);text+=', урон '+v;if(land&&q.hp!=null)q.hp=Math.max(0,q.hp-v)}}results.push(text)}const text=results.length?results.join('\n'):a.name+': у зоні немає цілей';S.combatLog=S.combatLog||[];S.combatLog.push({at:Date.now(),text});if(S.combatLog.length>40)S.combatLog.splice(0,S.combatLog.length-40);toast(w.shape?'Область: '+ids.length+' цілей':text);Object.keys(S.players).filter(online).forEach(id=>send('/dn/'+id,{t:'msg',text}));commit()}
 function openAttack(){
   const from=sel,all=isDM?S.tokens:view&&view.tokens,t=all&&all[from];if(!t)return;
   const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -872,7 +879,7 @@ function startPlayer(cd,name,hero){
         if(!m||mq!==c)return;
         found=true;clearTimeout(timer);net('Підключено до гри '+code);
         if(m.t==='img'&&okImg(m.data)){got[m.id]=m.data;redraw()}
-        if(m.t==='view'){delivered=true;view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet();iniUI()}
+        if(m.t==='view'){delivered=true;view=m;refreshCombatLog();if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true;if(!$('sheetm').hidden)openSheet();iniUI()}
         if(m.t==='wait')net('Майстер готує карту…');
         if(m.t==='msg')toast(m.text);
       });
@@ -1392,6 +1399,7 @@ function renderPlayers(){
 }
 const TF=['name','color','hp','max','size','sight','light','dark'];
 function ui(){
+  refreshCombatLog();
   if(!isDM)return;
   $('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length;
   const box=$('tlist');box.innerHTML='';
