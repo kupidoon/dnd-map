@@ -64,6 +64,7 @@ body.nl .dock{padding-bottom:62px}
 <div class="row"><input type="text" id="code" placeholder="Код" maxlength="6" autocapitalize="characters"><input type="text" id="pname" placeholder="Ваше імʼя" maxlength="14"></div>
 <div class="row" style="margin-top:8px"><input type="text" id="cname" placeholder="Імʼя персонажа" maxlength="14" style="flex:1"><input type="number" id="chp" placeholder="HP" min="1" max="999" inputmode="numeric" style="width:90px"></div>
 <label class="chk" style="margin-top:10px"><input type="checkbox" id="cdark">Є темний зір</label>
+<div class="row" style="margin-top:10px"><button id="cpicbtn">🖼 Картинка персонажа</button><img id="cpicview" alt="" width="44" height="44" style="border-radius:50%" hidden></div>
 <div class="row" style="margin-top:8px"><button class="pri" id="jn">Приєднатися</button></div></div>
 <div id="serr" class="sub"></div>
 </div>
@@ -75,7 +76,7 @@ body.nl .dock{padding-bottom:62px}
 <button data-d="-1,0">←</button><button data-d="0,-1">↑</button><button data-d="0,1">↓</button><button data-d="1,0">→</button>
 <span id="selname"></span>
 <button id="undo" title="Скасувати (Ctrl+Z)">↶</button><button id="redo" title="Повернути (Ctrl+Y)">↷</button>
-<button id="zout">−</button><button id="zfit">⤢</button><button id="zin">+</button>
+<button id="pic" title="Своя картинка" hidden>🖼</button><button id="zout">−</button><button id="zfit">⤢</button><button id="zin">+</button>
 </div>
 <div id="side" hidden>
 <div class="tabs"><button data-p="map" class="on">Карта</button><button data-p="tok">Фішки</button><button data-p="fog">Туман</button><button data-p="game">Гра</button></div>
@@ -102,6 +103,7 @@ body.nl .dock{padding-bottom:62px}
  <div id="tlist" style="display:flex;flex-direction:column;gap:4px"></div>
  <div id="tform" hidden style="display:flex;flex-direction:column;gap:8px">
   <div class="row"><input type="text" id="t-name" maxlength="14"><input type="color" id="t-color"></div>
+  <div class="row"><button id="t-pic">🖼 Картинка</button><button id="t-nopic">Прибрати картинку</button></div>
   <div class="fields">
    <label>HP<input type="number" id="t-hp" min="0"></label><label>Макс. HP<input type="number" id="t-max" min="0"></label><label>Розмір<input type="number" id="t-size" min="1" max="3"></label>
    <label>Огляд<input type="number" id="t-sight" min="0" max="30"></label><label>Світло<input type="number" id="t-light" min="0" max="20"></label><label>Темнозір<input type="number" id="t-dark" min="0" max="30"></label>
@@ -131,6 +133,8 @@ body.nl .dock{padding-bottom:62px}
 </div>
 </div>
 
+<input type="file" id="picfile" accept="image/*" hidden>
+
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 'use strict';
@@ -141,7 +145,7 @@ const DOORS={d:'Зачинені',o:'Відчинені',l:'Замкнені',s:
 const OBJS={torch:['🔥','Смолоскип'],column:['⚫','Колона'],chest:['🧰','Скриня'],table:['🪵','Стіл'],bed:['🛏','Ліжко'],barrel:['🛢','Бочка'],stairs:['🪜','Сходи'],trap:['⚠️','Пастка'],altar:['🕯','Вівтар'],statue:['🗿','Статуя'],start:['🚩','Старт героїв'],skull:['💀','Кістки'],rock:['🪨','Каміння']};
 const SOLID={column:1,statue:1};
 const blankMap=(w,h)=>({w,h,cells:'.'.repeat(w*h),edges:{},objs:{},labels:[]});
-const freshState=()=>({v:2,...blankMap(40,30),tokens:{},players:{},explored:{},opt:{dark:false,own:false,memory:true,doors:true}});
+const freshState=()=>({v:2,...blankMap(40,30),tokens:{},players:{},images:{},explored:{},opt:{dark:false,own:false,memory:true,doors:true}});
 let S=freshState();
 let isDM=false,tool='move',sel=null,peek='',paused=false,code='',pid;
 let floorKind='s',doorKind='d',objKind='torch';
@@ -227,7 +231,7 @@ function viewFor(p){
     let here=false;for(let a=0;a<t.size;a++)for(let b=0;b<t.size;b++)if(now(t.x+a,t.y+b))here=true;
     const own=p&&t.owner===p;
     if((t.hidden&&!own)||!(here||t.kind==='pc'&&!S.opt.own||own))continue;
-    tokens[id]={name:t.name,kind:t.kind,color:t.color,x:t.x,y:t.y,size:t.size,owner:t.owner};
+    tokens[id]={name:t.name,kind:t.kind,color:t.color,img:t.img,x:t.x,y:t.y,size:t.size,owner:t.owner};
     if(t.kind==='pc'){tokens[id].hp=t.hp;tokens[id].max=t.max}
   }
   const names={};Object.entries(S.players).forEach(([id,q])=>names[id]=q.name);
@@ -298,12 +302,44 @@ function spawnHero(id){
   if(Object.values(S.tokens).some(t=>t.owner===id)){p.made=true;return false}
   // a hero the DM prepared under the same name is simply handed over
   const ready=Object.values(S.tokens).find(t=>t.kind==='pc'&&!t.owner&&t.name.toLowerCase()===h.name.toLowerCase());
-  if(ready){ready.owner=id;p.made=true;return true}
+  if(ready){ready.owner=id;if(h.pic&&!ready.img)ready.img=h.pic;p.made=true;return true}
   const at=spawnCell();if(!at)return false;
-  S.tokens[uid('t')]={...newToken('pc'),name:h.name,hp:h.hp,max:h.hp,dark:h.dark?12:0,...at,owner:id};p.made=true;return true;
+  S.tokens[uid('t')]={...newToken('pc'),name:h.name,img:h.pic,hp:h.hp,max:h.hp,dark:h.dark?12:0,...at,owner:id};p.made=true;return true;
 }
 // once per player: a hero the DM deleted must not come back by itself
 const spawnPending=()=>Object.keys(S.players).filter(id=>!S.players[id].made).map(spawnHero).some(Boolean);
+
+// ---------- pictures ----------
+// kept tiny (96x96 JPEG, a few KB) so they travel fine through the free servers
+const okPic=d=>typeof d==='string'&&d.length<40000&&/^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(d);
+const picId=d=>{let h=5381;for(let i=0;i<d.length;i++)h=(h*33^d.charCodeAt(i))>>>0;return'i'+h.toString(36)+d.length.toString(36)};
+const addPic=d=>{const id=picId(d);S.images[id]=d;return id};
+const got={},loaded={},asked={}; // pictures a player received, decoded images, requests sent
+function picture(id){
+  if(!id)return null;
+  const src=isDM?S.images[id]:got[id];
+  if(!src){
+    if(!isDM&&!(Date.now()-asked[id]<5000)){asked[id]=Date.now();send('/up',{t:'need',pid,id})}
+    return null;
+  }
+  let im=loaded[id];
+  if(!im){im=loaded[id]=new Image();im.onload=()=>redraw();im.src=src}
+  return im.complete&&im.naturalWidth?im:null;
+}
+let onPic=null;
+function pickPic(done){onPic=done;$('picfile').click()}
+function shrink(file,done){
+  const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{
+    const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');
+    const side=Math.min(im.width,im.height);x.fillStyle='#2a2318';x.fillRect(0,0,96,96);
+    x.drawImage(im,(im.width-side)/2,(im.height-side)/2,side,side,0,0,96,96);
+    URL.revokeObjectURL(url);done(c.toDataURL('image/jpeg',.82));
+  };
+  im.onerror=()=>{URL.revokeObjectURL(url);toast('Не вдалося відкрити картинку');$('serr').textContent='Не вдалося відкрити картинку'};
+  im.src=url;
+}
+$('picfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&onPic)shrink(f,onPic)};
 
 // ---------- network ----------
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081'];
@@ -326,13 +362,18 @@ function onPlayer(m){
   if(m.t==='join'){
     const name=String(m.name||'Гравець').slice(0,14),changed=!S.players[m.pid]||S.players[m.pid].name!==name;
     const old=S.players[m.pid]||{},cn=String(m.hero&&m.hero.name||'').trim().slice(0,14);
-    S.players[m.pid]={name,made:old.made,hero:cn?{name:cn,hp:clamp(Math.round(+m.hero.hp)||10,1,999),dark:!!m.hero.dark}:old.hero};seenAt[m.pid]=Date.now();
+    S.players[m.pid]={name,made:old.made,hero:cn?{name:cn,hp:clamp(Math.round(+m.hero.hp)||10,1,999),dark:!!m.hero.dark,pic:okPic(m.hero.pic)?addPic(m.hero.pic):old.hero&&old.hero.pic}:old.hero};seenAt[m.pid]=Date.now();
     if(!old.made&&spawnHero(m.pid)){toast(S.players[m.pid].hero.name+' приєднується');commit();return}
     if(changed){commit();if(!old.name&&cn&&!old.made)toast('Поставте прапорець «Старт героїв», щоб зʼявився '+cn)}
     pubTo(m.pid);ui();return;
   }
   if(!S.players[m.pid]||paused)return;
   seenAt[m.pid]=Date.now();
+  if(m.t==='need'&&Object.hasOwn(S.images,m.id))send('/dn/'+m.pid,{t:'img',id:m.id,data:S.images[m.id]});
+  if(m.t==='pic'&&okPic(m.data)){
+    const t=S.tokens[m.id];if(!t||t.owner!==m.pid)return;
+    t.img=addPic(m.data);if(S.players[m.pid].hero)S.players[m.pid].hero.pic=t.img;commit();
+  }
   if(m.t==='mv'){
     const t=S.tokens[m.id],to={x:Math.round(m.x),y:Math.round(m.y)};
     if(!t||t.owner!==m.pid||!floor(S,to.x,to.y))return;
@@ -375,7 +416,9 @@ function startHost(resume){
 function startPlayer(cd,name,hero){
   code=cd.toUpperCase();T='dndfog/v1/'+code;showApp();
   let i=0,found=false,timer=null;
-  const hi=()=>send('/up',{t:'join',pid,name,hero});
+  // the picture is sent only until the DM has answered
+  let delivered=false;
+  const hi=()=>send('/up',{t:'join',pid,name,hero:delivered?{...hero,pic:undefined}:hero});
   // the DM may be on any of the servers, so try them until somebody answers
   (function next(){
     const url=BROKERS[i%BROKERS.length];i++;net('Шукаємо майстра…');
@@ -387,7 +430,8 @@ function startPlayer(cd,name,hero){
         let m;try{m=JSON.parse(pl.toString())}catch(e){return}
         if(!m||mq!==c)return;
         found=true;clearTimeout(timer);net('Підключено до гри '+code);
-        if(m.t==='view'){view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true}
+        if(m.t==='img'&&okPic(m.data)){got[m.id]=m.data;redraw()}
+        if(m.t==='view'){delivered=true;view=m;if(!view.mine.includes(sel))sel=view.mine[0]||null;draw(!fitted);fitted=true}
         if(m.t==='wait')net('Майстер готує карту…');
         if(m.t==='msg')toast(m.text);
       });
@@ -423,6 +467,7 @@ function useDoor(k){
   else if(!isDM)send('/up',{t:'door',pid,k});
 }
 function label(){
+  $('pic').hidden=isDM||!(view&&view.mine.includes(sel));
   const dr=doorNear();$('door').hidden=!dr;if(dr)$('door').textContent=dr.open?'🚪 Зачинити':'🚪 Відчинити';
   if(!scene){$('selname').textContent='';return}
   const t=scene.tokens[sel],names=isDM?null:scene.names;
@@ -522,10 +567,13 @@ function paint(){
     g.globalAlpha=t.hidden?.5:1;
     g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.arc(cx,cy+2,rad+1,0,7);g.fill();
     const gr=g.createRadialGradient(cx-rad*.3,cy-rad*.4,1,cx,cy,rad);gr.addColorStop(0,'#fff8');gr.addColorStop(.5,t.color);gr.addColorStop(1,t.color);
-    g.fillStyle=t.color;g.beginPath();g.arc(cx,cy,rad,0,7);g.fill();g.fillStyle=gr;g.fill();
-    g.lineWidth=id===sel?4:2;g.strokeStyle=id===sel?'#fff':(!isDM&&view.mine.includes(id)?'#f2c14e':'#1b140a');g.stroke();
+    const im=picture(t.img);
+    g.fillStyle=t.color;g.beginPath();g.arc(cx,cy,rad,0,7);g.fill();
+    if(im){g.save();g.clip();g.drawImage(im,cx-rad,cy-rad,rad*2,rad*2);g.restore()}else{g.fillStyle=gr;g.fill()}
+    g.beginPath();g.arc(cx,cy,rad,0,7);
+    g.lineWidth=id===sel?4:im?3:2;g.strokeStyle=id===sel?'#fff':(!isDM&&view.mine.includes(id)?'#f2c14e':im?t.color:'#1b140a');g.stroke();
     g.font='bold '+(13+t.size*2)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#000';
-    const L=(t.name||'?')[0].toUpperCase();g.strokeText(L,cx,cy);g.fillStyle='#fff';g.fillText(L,cx,cy);
+    if(!im){const L=(t.name||'?')[0].toUpperCase();g.strokeText(L,cx,cy);g.fillStyle='#fff';g.fillText(L,cx,cy)}
     if(t.max>0&&t.hp!=null){const w=sz-8,f=clamp(t.hp/t.max,0,1);g.fillStyle='#000';g.fillRect(cx-w/2-1,t.y*Z+sz-5,w+2,5);g.fillStyle=f>.5?'#4fae6f':f>.25?'#d9a21b':'#d64532';g.fillRect(cx-w/2,t.y*Z+sz-4,w*f,3)}
     g.globalAlpha=1;
   }
@@ -757,6 +805,7 @@ addEventListener('keydown',e=>{
   else if(e.key==='Delete')$('del').click();
   else if(!e.ctrlKey&&!e.metaKey){const t={KeyV:'move',KeyR:'room',KeyB:'brush',KeyE:'erase',KeyW:'wall',KeyD:'door',KeyO:'obj',KeyT:'label'}[e.code];if(t)setTool(t)}
 });
+$('pic').onclick=()=>{const id=sel;pickPic(data=>{send('/up',{t:'pic',pid,id,data});toast('Картинку надіслано')})};
 $('door').onclick=()=>{const d=doorNear();if(d)useDoor(d.k)};
 $$('[data-d]').forEach(b=>b.onclick=()=>step(...b.dataset.d.split(',').map(Number)));
 $('zin').onclick=()=>zoomAt(1.3);$('zout').onclick=()=>zoomAt(1/1.3);$('zfit').onclick=()=>draw(true);
@@ -814,18 +863,21 @@ function ui(){
   Object.entries(S.tokens).forEach(([id,t])=>{
     const d=document.createElement('div');d.className='item'+(id===sel?' on':'');
     const dot=document.createElement('span');dot.className='dot';dot.style.background=t.color;
+    if(t.img&&S.images[t.img]){dot.style.cssText='width:28px;height:28px;background:url('+S.images[t.img]+') center/cover;border:2px solid '+t.color}
     const nm=document.createElement('span');nm.textContent=t.name+(t.hidden?' (прихована)':'');nm.style.flex=1;
     const hp=document.createElement('span');hp.className='lbl';hp.textContent=t.hp+'/'+t.max;
     d.append(dot,nm,hp);d.onclick=()=>{sel=id;ui();draw()};box.appendChild(d);
   });
   const t=S.tokens[sel];$('tform').hidden=!t;
-  if(t){TF.forEach(k=>{if(document.activeElement!==$('t-'+k))$('t-'+k).value=t[k]});$('t-hidden').checked=t.hidden}
+  if(t){TF.forEach(k=>{if(document.activeElement!==$('t-'+k))$('t-'+k).value=t[k]});$('t-hidden').checked=t.hidden;$('t-nopic').hidden=!t.img}
   ['dark','own','memory','doors'].forEach(k=>$('f-'+k).checked=S.opt[k]);
   if(document.activeElement!==$('mw'))$('mw').value=S.w;if(document.activeElement!==$('mh'))$('mh').value=S.h;
   renderPlayers();
 }
 const LIM={hp:[0,9999],max:[0,9999],size:[1,3],sight:[0,30],light:[0,20],dark:[0,30]};
 TF.forEach(k=>$('t-'+k).onchange=e=>{const t=S.tokens[sel];if(!t)return;let v=e.target.value;if(LIM[k])v=clamp(Math.round(+v)||0,...LIM[k]);else v=v.slice(0,14);t[k]=v;commit()});
+$('t-pic').onclick=()=>{const id=sel;pickPic(data=>{const t=S.tokens[id];if(t){t.img=addPic(data);commit()}})};
+$('t-nopic').onclick=()=>{const t=S.tokens[sel];if(t){delete t.img;commit()}};
 $('t-hidden').onchange=e=>{const t=S.tokens[sel];if(t){t.hidden=e.target.checked;commit()}};
 $('t-owner').onchange=e=>{const t=S.tokens[sel];if(t){t.owner=e.target.value;e.target.blur();commit()}};
 $('addpc').onclick=()=>addToken('pc');$('addmo').onclick=()=>addToken('mo');$('addnpc').onclick=()=>addToken('npc');
@@ -885,6 +937,9 @@ const qr=new URLSearchParams(location.search).get('r');
 if(qr){$('hostbox').hidden=true;$('code').value=qr}
 $('pname').value=ls.get('name')||'';
 try{const h=JSON.parse(ls.get('hero'))||{};$('cname').value=h.name||'';$('chp').value=h.hp||'';$('cdark').checked=!!h.dark}catch(e){}
+function showPic(){const d=ls.get('pic');if(okPic(d)){$('cpicview').src=d;$('cpicview').hidden=false}}
+$('cpicbtn').onclick=()=>pickPic(d=>{ls.set('pic',d);showPic()});
+showPic();
 const saved=ls.get('dg2')||ls.get('dg');
 if(saved&&!qr)$('resume').hidden=false;
 $('mk').onclick=()=>{if(saved&&!confirm('Почати з чистої карти? Збережену гру буде замінено.'))return;startHost(false)};
@@ -893,9 +948,10 @@ $('jn').onclick=()=>{
   const c=$('code').value.trim(),n=$('pname').value.trim();
   const hero={name:$('cname').value.trim(),hp:Math.round(+$('chp').value),dark:$('cdark').checked};
   if(!c||!n||!hero.name||!(hero.hp>0)){$('serr').textContent='Заповніть код, своє імʼя, імʼя персонажа та HP';return}
-  ls.set('name',n);ls.set('hero',JSON.stringify(hero));startPlayer(c,n,hero);
+  ls.set('name',n);ls.set('hero',JSON.stringify(hero));
+  if(okPic(ls.get('pic')))hero.pic=ls.get('pic');
+  startPlayer(c,n,hero);
 };
 </script>
 </body>
 </html>
-
