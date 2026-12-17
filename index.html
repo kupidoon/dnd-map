@@ -655,8 +655,9 @@ function attacksOf(stat){
     if(l===l.toUpperCase()&&/^[А-ЯІЇЄҐA-Z ,’'\-]+$/.test(l)){on=/АТАК|ЗБРОЯ|ЗАКЛ|ЗАМОВЛ|ДІЇ|РЕАКЦ/.test(l);return}
     const t=l.replace(/^•\s*/,'');
     if(!on||out.length>=20||!/^[A-ZА-ЯІЇЄҐЁ]/.test(t))return;
-    const name=t.split(/[:.]|\s(?=[+\-−]\d)|\s(?=\d*[dк]\d)/)[0].trim().slice(0,32);
-    const hit=/(?:^|[\s:(])([+\-−]\d+)(?![\ddк])/.exec(t.replace(DICE,' ')),dmg=DICE.exec(t);
+    const name=t.split(/[:.]|\s(?=[+\-−]\d)|\s(?=\d{1,2}\s+\d*[dк]\d)|\s(?=\d*[dк]\d)/)[0].trim().slice(0,32);
+    let hit=/(?:^|[\s:(])([+\-−]\d+)(?![\ddк])/.exec(t.replace(DICE,' ')),dmg=DICE.exec(t);
+    if(!hit)hit=/\s(\d{1,2})\s+(?=\d*\s*[dк]\d)/.exec(t); // бонус без знака: «Кинжал 5 1d4+2»
     if(name)out.push({name,hit:hit?+hit[1].replace('−','-'):null,dmg:dmg?dmg[0].replace(/\s/g,'').replace(/к/gi,'d').replace('−','-'):null});
   });
   return out;
@@ -677,6 +678,7 @@ function doAttack(from,i,to){ // рахує майстер
     else if(crit||(ac&&d+w.hit>=+ac[1])){land=true;text+=crit?' — критичне влучання':' — влучання'}
     else text+=ac?' — промах':' (вирішує майстер)';
   }
+  if(w.hit==null)text+=' (бонус влучання не знайдено, вирішує майстер)';
   if(w.dmg&&(land||w.hit==null||/вирішує/.test(text))){
     const v=rollDmg(w.dmg,crit);text+=', урон '+v;
     if(land&&b.hp!=null)b.hp=Math.max(0,b.hp-v);
